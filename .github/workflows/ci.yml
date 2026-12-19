@@ -17,3 +17,8 @@ jobs:
       - run: node tests/game.test.cjs
       - run: bash -n deploy/update.sh deploy/install-release.sh deploy/enable-autoupdate.sh deploy/autoupdate.sh
       - run: KAVI_PROXY_NETWORK=ci-proxy docker compose config --quiet
+      # Startet den Container genau so gehärtet wie auf dem Server (cap_drop, no-new-privileges,
+      # read_only) und wartet auf den Healthcheck - fängt Startfehler ab, die `config` nicht sieht.
+      - run: docker network create ci-proxy
+      - run: KAVI_PROXY_NETWORK=ci-proxy docker compose up -d --build --wait --wait-timeout 90
+      - run: docker run --rm --network ci-proxy busybox wget -q -O - http://kavi-game:8080/healthz
