@@ -1,0 +1,10 @@
+# BEGIN KAVI – separates Kavi-Spiel
+kavi.kaai.at {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy kavi-game:8080
+}
+# END KAVI

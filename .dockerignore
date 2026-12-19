@@ -1,0 +1,9 @@
+.git
+.github
+tests
+README.md
+deploy/update.sh
+deploy/install-release.sh
+deploy/enable-autoupdate.sh
+deploy/autoupdate.sh
+deploy/marketing.Caddyfile
