@@ -1,0 +1,44 @@
+# Kavi – Der Fluch von Mondhain
+
+Eigenständiges, browserbasiertes Pixel-Abenteuer. Vier Regionen, zwölf Innenräume, sechs Siegel und zwei Nebenaufgaben. Originale Figuren und Spielwelt; keine Datenbank, keine KI-API und keine externen Laufzeitressourcen.
+
+## Lokal spielen
+```bash
+python3 -m http.server 8080 --directory dist
+```
+Danach http://localhost:8080 öffnen. Tastatur (WASD/Pfeiltasten, E) oder Touch-Steuerung. Der Spielstand liegt lokal im Browser (LocalStorage); er bleibt daher an den Ursprung gebunden.
+
+## Tests
+```bash
+node --check dist/game.js
+node tests/game.test.cjs
+```
+Der Logiktest prüft erreichbare Wege/Orte, Dialoge, Rätsel, sechs Haupt- und zwei Nebenaufgaben, das Spielende und V1-Speichermigration. Browser- und Docker-Integrationstests ersetzen diese Prüfungen nicht.
+
+## Hosting
+
+Ziel: **https://kavi.kaai.at**. Eigenes Compose-Projekt `kavi` unter `/opt/kavi`, eigener Container ohne Host-Port, keine Daten-/Secret-Volumes, schreibgeschütztes Root-Dateisystem und Ressourcenlimits. Das interne Caddy bedient statische Inhalte auf 8080, ein bestehender Reverse Proxy übernimmt HTTPS. Beide sind über ein konfigurierbares Docker-Netz verbunden; Kavi hat keinen Zugriff auf die Daten-Volumes der anderen Anwendungen. Ein gemeinsames Proxy-Netz bedeutet aber keine vollständige Netzwerkisolation.
+
+### Erstinstallation
+1. Kontrollieren, dass die gewünschte Subdomain frei und als Workspace-Name reserviert ist. Im DNS dann einen spezifischen A-Record auf die IP des Zielservers einrichten.
+2. Mit vorhandenem SSH-Zugang und Admin-Rechten zum Zielserver:
+   ```bash
+   git clone https://github.com/kasti/kavi-game.git
+   cd kavi-game
+   bash deploy/update.sh user@server proxy-netz proxy-container /pfad/zur/Caddyfile
+   ```
+   Der Ablauf nutzt den vorhandenen SSH-Zugang, prüft den Spielcode, überträgt ihn, startet den Container, prüft dessen Health-Endpoint aus dem Proxy-Netz und fügt ausschließlich den Kavi-Caddy-Block hinzu. Der vorhandene Proxy wird validiert, vor der Änderung gesichert und ohne Container-Neustart neu geladen. Bei einem Proxy-Reload-Fehler wird die vorherige Datei wiederhergestellt.
+3. Der Block in `deploy/marketing.Caddyfile` muss auch in der Git-Quelle der bestehenden Proxy-Konfiguration stehen. Sonst kann der nächste Deployment-Lauf die Live-Konfiguration überschreiben.
+4. Überprüfen: `curl -fsS https://kavi.kaai.at/healthz` und das Spiel im Browser öffnen. DNS und HTTPS-Validierung nicht als erfolgreich ansehen, bevor dieser Test bestanden ist.
+
+### Updates
+Nach einem Git-Pull vom Mac `bash deploy/update.sh user@server` erneut ausführen. Nur Kavi wird gebaut; das Marketing-System wird nicht neu gebaut oder neu gestartet.
+
+Optional **automatische GitHub-Updates** alle 15 Minuten (erst nach erfolgreicher Installation):
+```bash
+ssh user@server 'bash /opt/kavi/current/deploy/enable-autoupdate.sh'
+```
+Bei öffentlichem Repository genügt HTTPS-Lesezugriff. Für ein privates Repository muss stattdessen ein eigener, ausschließlich lesender GitHub-Deploy-Key für Kavi eingerichtet werden (SSH-Alias `github-kavi`, verifizierte GitHub-Hostkeys); dann `enable-autoupdate.sh git@github-kavi:kasti/kavi-game.git` auf dem Server starten. Die automatische Aktualisierung übernimmt nur `dist/` aus GitHub, nicht zukünftige Docker-/SSH-/Proxy-Skripte. Die CI prüft den Code; nur vertrauenswürdige Committer sollten Zugriff auf main haben. Status: `systemctl status kavi-update.timer`, Protokoll: `journalctl -u kavi-update.service`. Abschalten: `systemctl disable --now kavi-update.timer`.
+
+### Wiederherstellung
+Vorherige Releases bleiben unter `/opt/kavi/releases/` erhalten. Bei einem fehlgeschlagenen Spielstart versucht die Deployment-Routine das vorherige Release wieder zu starten. Manuelle Wiederherstellung: `bash /opt/kavi/current/deploy/install-release.sh /opt/kavi/releases/<release> --game-only`. Proxy-Sicherungen liegen separat in `/opt/kavi/backups/`. Alte Kavi-Releases und Kavi-Images bei Bedarf separat bereinigen; kein globales Docker-Pruning aus diesem Projekt.
