@@ -42,3 +42,11 @@ let prevented=false;pad.left.touchstart({preventDefault(){prevented=true}});asse
 h.showMap();down('left',7);assert.equal(dirs(),'','außerhalb des Spiels keine Bewegung');click('map-close');
 const css=fs.readFileSync('dist/style.css','utf8');assert.ok(/-webkit-user-select:none/.test(css)&&/-webkit-touch-callout:none/.test(css),'iOS: Markieren und Kontextmenü abgeschaltet');assert.ok(!/\.dpad button:active/.test(css),'kein klebender :active-Zustand');
 console.log('PASS touch controls: release, cancel, multi-touch, stuck pointer recovery, no text selection');
+// Querformat am Handy: breiter Bildausschnitt im Seitenverhältnis der freien Fläche, sonst die bisherigen Größen.
+const world=get('world'),size=()=>world.width+'x'+world.height;
+sandbox.window.matchMedia=()=>({matches:true});sandbox.window.innerWidth=844;sandbox.window.innerHeight=390;h.resize();assert.equal(size(),'352x200','sehr breite Fläche: auf die Kartenbreite begrenzt');
+world.parentElement={getBoundingClientRect:()=>({width:556,height:335})};h.resize();assert.equal(size(),'332x200','Ausschnitt folgt der Fläche zwischen den Tasten');h.draw(3,false);
+world.parentElement={getBoundingClientRect:()=>({width:200,height:335})};h.resize();assert.equal(size(),'200x200','nie schmaler als hoch');
+sandbox.window.matchMedia=()=>({matches:false});sandbox.window.innerWidth=390;h.resize();assert.equal(size(),'224x224','Hochformat unverändert');sandbox.window.innerWidth=1000;h.resize();assert.equal(size(),'352x220','Desktop unverändert');
+assert.ok(css.includes('@media (orientation:landscape) and (max-height:520px)')&&fs.readFileSync('dist/game.js','utf8').includes("'(orientation:landscape) and (max-height:520px)'"),'Stylesheet und Spiel nutzen dieselbe Querformat-Bedingung');
+console.log('PASS landscape camera and unchanged portrait/desktop sizes');
