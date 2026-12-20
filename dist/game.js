@@ -174,7 +174,20 @@ function move(dt){const active=new Set([...keys,...held.values()]);let dx=Number
 const arrowMap={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',a:'left',s:'down',d:'right',W:'up',A:'left',S:'down',D:'right'};
 window.addEventListener('keydown',e=>{const dir=arrowMap[e.key];if(dir){e.preventDefault();if(screen==='play')keys.add(dir);return;}if(['e','E',' '].includes(e.key)&&(screen==='play'||screen==='dialogue')){e.preventDefault();if(!e.repeat)interact();}if(e.key==='Escape'){e.preventDefault();if(screen==='play')pauseMenu();else if(screen!=='menu')closeAll();}if(e.key.toLowerCase()==='q')showJournal();if(e.key.toLowerCase()==='m')showMap();});
 window.addEventListener('keyup',e=>{const dir=arrowMap[e.key];if(dir)keys.delete(dir);});window.addEventListener('blur',()=>{clearMovement();save();});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearMovement();save();}});
-for(const b of document.querySelectorAll('[data-dir]')){const dir=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();if(screen!=='play')return;try{b.setPointerCapture(e.pointerId);}catch{}held.set(e.pointerId,dir);b.classList.add('active');});const release=e=>{held.delete(e.pointerId);if(![...held.values()].includes(dir))b.classList.remove('active');};b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('lostpointercapture',release);b.addEventListener('contextmenu',e=>e.preventDefault());b.addEventListener('click',e=>e.preventDefault());}
+// Bildschirmtasten: Jede gehaltene Richtung gehört zu einem Zeiger (held: pointerId → Richtung).
+// Mobile Browser liefern das Loslassen nicht immer am Knopf ab - etwa wenn eine Systemgeste (Wischen
+// vom linken Rand, langes Drücken mit Textauswahl) die Berührung übernimmt. Deshalb räumen drei
+// Netze auf: das Loslassen irgendwo im Fenster, das Ende der letzten Berührung und der nächste
+// erste Finger, der per Definition keine älteren Berührungen neben sich hat.
+const dirButtons=[...document.querySelectorAll('[data-dir]')];
+function syncDirButtons(){const active=new Set(held.values());for(const b of dirButtons)b.classList.toggle('active',active.has(b.dataset.dir));}
+function releasePointer(id){if(held.delete(id))syncDirButtons();}
+function releaseAllPointers(){if(held.size){held.clear();syncDirButtons();}}
+for(const b of dirButtons){const dir=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();if(e.isPrimary!==false)held.clear();if(screen==='play'){try{b.setPointerCapture(e.pointerId);}catch{}held.set(e.pointerId,dir);}syncDirButtons();});const release=e=>releasePointer(e.pointerId);b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('lostpointercapture',release);
+// Verhindert auf Touch-Geräten Textauswahl, Lupe und Kontextmenü bei langem Druck.
+b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});b.addEventListener('selectstart',e=>e.preventDefault());b.addEventListener('contextmenu',e=>e.preventDefault());b.addEventListener('click',e=>e.preventDefault());}
+window.addEventListener('pointerup',e=>releasePointer(e.pointerId));window.addEventListener('pointercancel',e=>releasePointer(e.pointerId));
+for(const type of ['touchend','touchcancel'])document.addEventListener(type,e=>{if(!e.touches||e.touches.length===0)releaseAllPointers();},{passive:true});
 $('action').addEventListener('click',interact);$('journal').addEventListener('click',showJournal);$('map').addEventListener('click',showMap);$('pause').addEventListener('click',pauseMenu);
 function updateHUD(){for(const q of questKeys)$('seal-'+q).classList.toggle('earned',state[q]==='done');$('seal-count').textContent=completed()+'/6';$('place').textContent=regions[state.scene]?.name||houseBy[state.scene].name;$('objective-text').textContent=objective();target=screen==='play'?nearest():null;$('prompt').hidden=!target;$('prompt').querySelector('span').textContent=target?.label||'Interagieren';$('action').classList.toggle('ready',!!target);$('action-label').textContent=target?.label||'In der Nähe von Türen & Personen';}
 // Original pixel tiles, modular building art and sprites. Nothing is sampled from another game.

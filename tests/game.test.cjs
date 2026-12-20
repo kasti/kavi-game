@@ -1,9 +1,11 @@
 const vm=require('vm'),fs=require('fs'),assert=require('assert/strict');
 const elems=new Map(),storage=new Map();const ctx=new Proxy({}, {get:(t,k)=>k in t?t[k]:()=>{},set:(t,k,v)=>(t[k]=v,true)});
-function elem(){return {style:{},dataset:{},children:[],classList:{add(){},remove(){},toggle(){}},getContext:()=>ctx,replaceChildren(){this.children=[]},append(x){this.children.push(x)},querySelector:()=>elem(),querySelectorAll(){return this.children},addEventListener(k,f){this[k]=f},click(){(this.onclick||this._click)?.()},set innerHTML(x){this._html=x;if(this===elems.get('modal')){for(const m of x.matchAll(/id="([^"]+)"/g))elems.delete(m[1])}},get innerHTML(){return this._html}}}
+function elem(){return {style:{},dataset:{},children:[],classList:{set:new Set(),add(c){this.set.add(c)},remove(c){this.set.delete(c)},toggle(c,on){on?this.set.add(c):this.set.delete(c)},contains(c){return this.set.has(c)}},getContext:()=>ctx,replaceChildren(){this.children=[]},append(x){this.children.push(x)},querySelector:()=>elem(),querySelectorAll(){return this.children},addEventListener(k,f){this[k]=f},click(){(this.onclick||this._click)?.()},set innerHTML(x){this._html=x;if(this===elems.get('modal')){for(const m of x.matchAll(/id="([^"]+)"/g))elems.delete(m[1])}},get innerHTML(){return this._html}}}
 function get(id){if(!elems.has(id))elems.set(id,elem());return elems.get(id)}
-const sandbox={document:{getElementById:get,createElement:elem,querySelectorAll:()=>[],addEventListener(){}},window:{innerWidth:1000,addEventListener(){}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},console};
-const src=fs.readFileSync('dist/game.js','utf8').replace(/\}\)\(\);\s*$/,'globalThis.hooks={getState:()=>state,keys,move,interact,nearest,interactions,collision,closeAll,completed,save,load,draw,resize,updateHUD,maps,houses,links,items,P,showMap,showJournal};})();');
+const pad=Object.fromEntries(['up','left','right','down'].map(d=>{const b=elem();b.dataset.dir=d;b.setPointerCapture=()=>{};return [d,b]}));
+const docOn={},winOn={};const on=reg=>(k,f)=>{(reg[k]??=[]).push(f)};const fire=(reg,k,e)=>(reg[k]||[]).forEach(f=>f(e));
+const sandbox={document:{getElementById:get,createElement:elem,querySelectorAll:q=>q==='[data-dir]'?Object.values(pad):[],addEventListener:on(docOn)},window:{innerWidth:1000,addEventListener:on(winOn)},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},console};
+const src=fs.readFileSync('dist/game.js','utf8').replace(/\}\)\(\);\s*$/,'globalThis.hooks={getState:()=>state,keys,held,move,interact,nearest,interactions,collision,closeAll,completed,save,load,draw,resize,updateHUD,maps,houses,links,items,P,showMap,showJournal};})();');
 vm.runInNewContext(src,sandbox);const h=sandbox.hooks,s=h.getState();
 function choice(label){let b=get('choices').children.find(e=>e.textContent===label);assert.ok(b,label);b.onclick();}
 function click(id){const b=get(id);assert.equal(typeof b.click,'function');b.click();}
@@ -27,3 +29,16 @@ reach('Nach Nebelgrat');reach('Berghütte betreten');reach('Mit Orin sprechen');
 assert.equal(h.completed(),6);reach('Mondschrein');choice('Fluch aufheben');assert.ok(s.human);click('explore-human');h.save();assert.equal(h.load().human,true);sandbox.window.innerWidth=390;h.resize();h.draw(2,false);
 reach('Nach Flüsterwald');reach('Nach Nebelgrat');reach('Nach Silberhafen');reach('Nach Mondhain');
 storage.set('kavi-mondhain-v1',JSON.stringify({version:1,herb:'done',gear:'active',wisdom:'new',flowers:[0,1,2],wheels:[2,0,1],human:false,seconds:20}));const migrated=h.load();assert.equal(migrated.herb,'done');assert.equal(migrated.collected.length,3);assert.equal(migrated.gear,'active');assert.equal(migrated.version,2);console.log('PASS 6 seals, 2 sides, all 12 interiors, 4 regions, return paths, mobile render and old save migration');
+// Bildschirmtasten: eine gehaltene Richtung darf nie hängen bleiben, auch wenn das Loslassen den Knopf nicht erreicht.
+const down=(d,id,isPrimary=true)=>pad[d].pointerdown({pointerId:id,isPrimary,preventDefault(){}});
+const dirs=()=>[...h.held.values()].sort().join(','),lit=()=>Object.keys(pad).filter(d=>pad[d].classList.contains('active')).sort().join(',');
+h.closeAll();
+down('left',1);assert.equal(dirs(),'left');assert.equal(lit(),'left');pad.left.pointerup({pointerId:1});assert.equal(dirs(),'');assert.equal(lit(),'');
+down('left',2);fire(winOn,'pointerup',{pointerId:2});assert.equal(dirs(),'','Loslassen außerhalb des Knopfs');assert.equal(lit(),'');
+down('left',3);fire(docOn,'touchcancel',{touches:[]});assert.equal(dirs(),'','Systemgeste bricht die Berührung ab');assert.equal(lit(),'');
+down('left',4);down('up',5,false);assert.equal(dirs(),'left,up','zwei Finger gleichzeitig = diagonal');fire(docOn,'touchend',{touches:[{}]});assert.equal(dirs(),'left,up','ein Finger liegt noch auf');pad.up.pointerup({pointerId:5});assert.equal(dirs(),'left');assert.equal(lit(),'left');
+down('right',6);assert.equal(dirs(),'right','verlorenes Loslassen: der nächste erste Finger räumt auf');assert.equal(lit(),'right');fire(docOn,'touchend',{touches:[]});
+let prevented=false;pad.left.touchstart({preventDefault(){prevented=true}});assert.ok(prevented,'langer Druck löst keine Textauswahl aus');
+h.showMap();down('left',7);assert.equal(dirs(),'','außerhalb des Spiels keine Bewegung');click('map-close');
+const css=fs.readFileSync('dist/style.css','utf8');assert.ok(/-webkit-user-select:none/.test(css)&&/-webkit-touch-callout:none/.test(css),'iOS: Markieren und Kontextmenü abgeschaltet');assert.ok(!/\.dpad button:active/.test(css),'kein klebender :active-Zustand');
+console.log('PASS touch controls: release, cancel, multi-touch, stuck pointer recovery, no text selection');
