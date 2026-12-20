@@ -312,8 +312,12 @@ function itemArt(c,i,t){const p=P(i.x,i.y),x=p.x,y=p.y,phase=Math.floor(t*3+i.x)
  else{rect(c,x-4,y-3,9,5,'#a2743c');rect(c,x-2,y-6,5,7,'#e5b05c');rect(c,x-1,y-6,2,3,'#ffdea0');}
  if(phase)rect(c,x+5,y-11,2,2,'#f9f2ba');}
 function marker(c,x,y,symbol,col='#f4dd8a'){x=Math.round(x);y=Math.round(y);rect(c,x-5,y-5,11,11,'#20383b');rect(c,x-4,y-6,9,1,col);rect(c,x-6,y-4,1,9,col);rect(c,x+6,y-4,1,9,col);rect(c,x-4,y+6,9,1,col);pxText(c,symbol,x,y-4,col,8);}
-function resize(){const m=window.innerWidth<=700;cam.w=m?224:352;cam.h=m?224:220;canvas.width=cam.w;canvas.height=cam.h;canvas.style.aspectRatio=cam.w+'/'+cam.h;ctx.imageSmoothingEnabled=false;}
-window.addEventListener('resize',resize);resize();
+// Querformat am Handy (gleiche Bedingung wie im Stylesheet): Die Spielwelt füllt die Fläche zwischen
+// Steuerkreuz und Aktionstaste. Der Bildausschnitt übernimmt deren Seitenverhältnis, damit kein Rand bleibt.
+const LANDSCAPE='(orientation:landscape) and (max-height:520px)';
+function landscapeCam(){if(!window.matchMedia?.(LANDSCAPE)?.matches)return null;const box=canvas.parentElement?.getBoundingClientRect?.();const ratio=box&&box.height>50?box.width/box.height:window.innerWidth/window.innerHeight;const h=200;return {w:Math.max(200,Math.min(352,Math.round(h*ratio/2)*2)),h};}
+function resize(){const m=window.innerWidth<=700,land=landscapeCam();cam.w=land?land.w:m?224:352;cam.h=land?land.h:m?224:220;canvas.width=cam.w;canvas.height=cam.h;canvas.style.aspectRatio=cam.w+'/'+cam.h;ctx.imageSmoothingEnabled=false;}
+window.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>setTimeout(resize,250));resize();
 function draw(t,walking){const m=maps[state.scene],bg=backgrounds[m.id];cam.x=Math.max(0,Math.min(bg.width-cam.w,Math.round(state.x-cam.w/2)));cam.y=Math.max(0,Math.min(bg.height-cam.h,Math.round(state.y-cam.h/2)));ctx.fillStyle='#162b30';ctx.fillRect(0,0,cam.w,cam.h);ctx.save();ctx.translate(-cam.x,-cam.y);ctx.drawImage(bg,0,0);
  // Water glints animate at a native pixel scale without resampling the map.
  if(regions[m.id])for(let y=Math.max(0,Math.floor(cam.y/T));y<Math.min(m.h,Math.ceil((cam.y+cam.h)/T));y++)for(let x=Math.max(0,Math.floor(cam.x/T));x<Math.min(m.w,Math.ceil((cam.x+cam.w)/T));x++)if(m.tiles[y][x]==='water'&&(tileHash(x,y)+Math.floor(t*2))%13===0)rect(ctx,x*T+4,y*T+8,5,1,palettes[m.theme].water[2]);

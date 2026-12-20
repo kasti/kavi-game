@@ -8,3 +8,22 @@
 .world-map{gap:9px}.map-region{padding:0;gap:0;overflow:hidden;min-height:0}.map-region .map-preview{width:100%;height:auto;aspect-ratio:144/102;display:block;image-rendering:pixelated;background:#1f363b}.map-region-info{padding:7px 9px;min-height:48px;display:flex;flex-direction:column;gap:3px;background:#172e32}.map-region-info small{color:#c6d9cd}.map-region.current{border-width:3px}.map-region-info b{font-size:14px}.map-region-info small{font-size:11px}.modal .world-map{margin:12px 0}
 /* Touch: kein Markieren, keine Lupe und kein Kontextmenü bei langem Druck (iOS braucht die -webkit-Varianten). Das Spiel hat keine Texteingabe. */
 #game,#game *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* Querformat am Handy: Spielwelt in der Mitte über die volle Höhe, Steuerkreuz links, Aktionstaste rechts, schmale Kopfzeile. Bedingung wie LANDSCAPE in game.js. */
+@media (orientation:landscape) and (max-height:520px){
+html,body{height:100%;overflow:hidden}
+#game{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);width:100%;max-width:none;height:100dvh;min-height:0;gap:4px 10px;padding:4px max(10px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.hud{grid-column:1/-1;grid-row:1;flex-wrap:nowrap;gap:8px;padding:2px 6px;border-bottom-width:1px}
+.brand img{width:26px;height:26px}.brand strong{font-size:15px;letter-spacing:2px}.brand small{display:none}
+.seals{order:0;width:auto;max-width:none;flex-wrap:nowrap;gap:4px}.seal{width:24px;height:24px;font-size:15px}
+.hud-actions{margin-left:0}.hud-actions button{min-height:30px;padding:4px 10px;font-size:13px}.hud-actions button span{display:inline}
+.scene{grid-column:2;grid-row:2;width:100%;height:100%;max-width:none;max-height:none;align-self:stretch;background:#1a2930}
+.scene canvas{width:100%;height:100%;aspect-ratio:auto!important;object-fit:contain}
+.controls{display:contents}.control-tip{display:none}
+.dpad{grid-column:1;grid-row:2;align-self:center;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,42px);gap:3px}
+.action-wrap{grid-column:3;grid-row:2;align-self:center;max-width:96px;gap:4px}.action{width:76px;height:76px}.action-wrap small{font-size:10px;min-height:24px}
+.location{top:6px;left:6px;font-size:11px;padding:4px 6px;max-width:40%}.objective{top:6px;right:6px;max-width:50%;padding:5px 7px}.objective strong{font-size:11px}.objective span{font-size:8px}
+.prompt{bottom:6px;font-size:12px;padding:5px 9px}.toast{top:auto;bottom:38px;font-size:12px}
+.dialogue{left:max(12px,12%);right:max(12px,12%);bottom:8px;padding:10px;gap:9px;max-height:calc(100dvh - 16px);overflow:auto}.portrait{width:42px;height:42px;font-size:25px}.dialogue p{font-size:14px;margin:4px 0 8px}
+.overlay{padding:8px}.modal{max-height:calc(100dvh - 16px);padding:14px;width:min(640px,100%)}.modal .hero{width:84px;height:84px;margin-top:0}.modal h1{font-size:28px}.modal h2{font-size:21px;margin:2px 0 6px}.modal p{font-size:14px;margin:6px 0 10px}
+.modal .world-map{grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0}
+}
