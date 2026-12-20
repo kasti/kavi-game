@@ -1,19 +1,19 @@
 # Kavi – Der Fluch von Mondhain
 
-Eigenständiges, browserbasiertes Pixel-Abenteuer. Vier Regionen, zwölf Innenräume, sechs Siegel und zwei Nebenaufgaben. Originale Figuren und Spielwelt; keine Datenbank, keine KI-API und keine externen Laufzeitressourcen.
+Eigenständiges, browserbasiertes Pixel-Abenteuer. Version 3.0: vier Regionen mit jeweils 64 × 46 Kacheln (80 % mehr Außenfläche), 16 individuell eingerichtete Innenräume, sechs Siegel, zwei Nebenaufgaben und das neue Sternenherz-Kapitel. Originale Figuren und Spielwelt; keine Datenbank, keine KI-API und keine externen Laufzeitressourcen.
 
 ## Lokal spielen
 ```bash
 python3 -m http.server 8080 --directory dist
 ```
-Danach http://localhost:8080 öffnen. Tastatur (WASD/Pfeiltasten, E) oder Touch-Steuerung. Der Spielstand liegt lokal im Browser (LocalStorage); er bleibt daher an den Ursprung gebunden.
+Danach http://localhost:8080 öffnen. Tastatur (WASD/Pfeiltasten, E für Gespräche/Truhen/Rätsel, M für Karte) oder Touch-Steuerung. Offene Gebietsgrenzen und Türen werden ohne Bestätigung durchlaufen. Mondmünzen gibt es für Aufgaben und in 16 Truhen. Joris Handelshaus verkauft Hafenpass, Kristalllaterne und schnellere Wanderstiefel. Gesperrte Pfade zeigen die benötigte Ausrüstung oder Aufgabe an. Der Spielstand liegt lokal im Browser (LocalStorage); er bleibt daher an den Ursprung gebunden.
 
 ## Tests
 ```bash
 node --check dist/game.js
 node tests/game.test.cjs
 ```
-Der Logiktest prüft erreichbare Wege/Orte, Dialoge, Rätsel, sechs Haupt- und zwei Nebenaufgaben, das Spielende und V1-Speichermigration. Browser- und Docker-Integrationstests ersetzen diese Prüfungen nicht.
+Der Logiktest prüft erreichbare Wege/Orte, Dialoge, Rätsel, sechs Siegel, das Sternenherz, Nebenaufgaben, direkte Karten- und Türübergänge, Sperren, Käufe, alle 16 Schatztruhen, das Spielende, V1/V2-Speichermigration, Touch- und Querformatsteuerung. Bereits beendete Spielstände behalten menschliche Gestalt und Siegel, starten in Mondhain mit 4 Mondmünzen pro bereits abgeschlossenem Siegel und können das neue Kapitel spielen. Browser- und Docker-Integrationstests ersetzen diese Prüfungen nicht.
 
 ## Hosting
 
@@ -42,3 +42,4 @@ Bei öffentlichem Repository genügt HTTPS-Lesezugriff. Für ein privates Reposi
 
 ### Wiederherstellung
 Vorherige Releases bleiben unter `/opt/kavi/releases/` erhalten. Bei einem fehlgeschlagenen Spielstart versucht die Deployment-Routine das vorherige Release wieder zu starten. Manuelle Wiederherstellung: `bash /opt/kavi/current/deploy/install-release.sh /opt/kavi/releases/<release> --game-only`. Proxy-Sicherungen liegen separat in `/opt/kavi/backups/`. Alte Kavi-Releases und Kavi-Images bei Bedarf separat bereinigen; kein globales Docker-Pruning aus diesem Projekt.
+
