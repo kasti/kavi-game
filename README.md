@@ -1,6 +1,13 @@
 # Kavi – Der Fluch von Mondhain
 
-Eigenständiges, browserbasiertes Pixel-Rollenspiel. **Version 4.0 – Der Ruf der Dämmerung:** sechs Regionen à 64 × 46 Kacheln, 20 individuell eingerichtete Innenräume, zwei zusammenhängende Kapitel. Originale Figuren und Spielwelt; keine Datenbank, keine KI-API und keine externen Laufzeitressourcen.
+Eigenständiges, browserbasiertes Pixel-Rollenspiel. **Version 5.0 – Verborgene Pfade:** sechs Regionen à 96 × 70 Kacheln (40.320 Außenkacheln statt 17.664), 26 Innenräume einschließlich sechs geheimer Höhlen, zwei zusammenhängende Kapitel. Originale Figuren und Spielwelt; keine Datenbank, keine KI-API und keine externen Laufzeitressourcen.
+
+## Verborgene Pfade (V5)
+* Vergrößerte, biomeigene Landschaften mit geschwungenen Wegen, Inseln, Lichtungen und abseitigen Schätzen. Die Weltkarte deckt Felder erst beim Erkunden auf; geheime Eingänge werden nicht markiert.
+* Borik, Lumi und Ivo handeln mit Mondhammer, Rankenschere und Grabkralle. Ein Werkzeug bleibt im Inventar und öffnet passende Felsen, Wurzeln oder Bodeneingänge. Je ein Geheimort liegt in jeder Region; einige bergen für die Geschichte wichtige Gegenstände.
+* Erkundung wird mit Handelsfunden belohnt. Sie wachsen nach 90 Sekunden aktiver Spielzeit nach und können u. a. bei Jori gegen Münzen eingetauscht werden. Dadurch ist Geldmangel kein dauerhafter Blocker.
+* Rätsel verlangen eigene Schlüsse: vier Getrieberäder, fünf gekoppelte Leuchtkammern, ein steinernes Tor mit zwei Gegengewichten und drei drehbare Sternringe. Inschriften ergänzen sich; entdeckte Hinweise bleiben im Aufgabenbuch. Die Spielwelt verrät nicht die komplette Lösung.
+* V4-Spielstände behalten Siegel, Münzen, Ausrüstung, Truhen-IDs, Erinnerungen und den Abschlussstatus. Noch nicht gelöste Maschinenrätsel erhalten die neuen Startanordnungen; die neuen Gebiete können auch nach Kapitel II erkundet werden.
 
 ## Kapitel II – Der Ruf der Dämmerung
 Nach Kapitel I (Mondfluch aufheben) wartet Nox im östlichen Flüsterwald. Bestehende Spielstände bleiben einschließlich menschlicher Gestalt, Münzen, Siegeln und Inventar erhalten. Lerne den Lichtstoß und die freiwillige Verwandlung. Zwei Erinnerungen aus bekannten Gebieten und Glanzsplitter aus dem neuen Dämmerhain führen zur Kompasswerkstatt. Der Nachtkompass öffnet das Ruinenmoor mit drei Wächtern, Leuchtaltären und dem Echotempel. Heiltränke, ein zusätzliches Herz und kostenlose Rastplätze helfen unterwegs. Ein Scheitern kostet weder Geld noch Fortschritt. Der Rabe ermöglicht den freiwilligen Gestaltwechsel auch nach dem Ende.
@@ -11,14 +18,14 @@ Nach Kapitel I (Mondfluch aufheben) wartet Nox im östlichen Flüsterwald. Beste
 ```bash
 python3 -m http.server 8080 --directory dist
 ```
-Danach http://localhost:8080 öffnen. Tastatur (WASD/Pfeiltasten, E für Gespräche/Truhen/Rätsel, M für Karte) oder Touch-Steuerung. Offene Gebietsgrenzen und Türen werden ohne Bestätigung durchlaufen. Mondmünzen gibt es für Aufgaben und in 16 Truhen. Joris Handelshaus verkauft Hafenpass, Kristalllaterne und schnellere Wanderstiefel. Gesperrte Pfade zeigen die benötigte Ausrüstung oder Aufgabe an. Der Spielstand liegt lokal im Browser (LocalStorage); er bleibt daher an den Ursprung gebunden.
+Danach http://localhost:8080 öffnen. Tastatur (WASD/Pfeiltasten, E für Gespräche/Truhen/Rätsel, M für Karte) oder Touch-Steuerung. Offene Gebietsgrenzen und Türen werden ohne Bestätigung durchlaufen. Mondmünzen gibt es für Aufgaben und in 24 Truhen und durch Verkauf von Handelsfunden. Joris Handelshaus verkauft Hafenpass, Kristalllaterne und schnellere Wanderstiefel. Gesperrte Pfade zeigen die benötigte Ausrüstung oder Aufgabe an. Der Spielstand liegt lokal im Browser (LocalStorage); er bleibt daher an den Ursprung gebunden.
 
 ## Tests
 ```bash
 node --check dist/game.js
 node tests/game.test.cjs
 ```
-Der Logiktest prüft erreichbare Wege/Orte, Dialoge, Rätsel, sechs Siegel, das Sternenherz, Nebenaufgaben, direkte Karten- und Türübergänge, Sperren, Käufe, alle 24 Schatztruhen, das Spielende, V1/V2/V3-Speichermigration, Touch- und Querformatsteuerung. Bereits beendete Spielstände behalten menschliche Gestalt und Siegel, starten in Mondhain mit 4 Mondmünzen pro bereits abgeschlossenem Siegel und können das neue Kapitel spielen. Der zweite End-to-End-Logiktest spielt Kapitel II durch: Sperren, Erinnerungen, Handwerk, Angriffe, Heilung, Respawn ohne Verlust, Wächter, Endrätsel und Gestaltwechsel. Browser- und Docker-Integrationstests ersetzen diese Prüfungen nicht.
+Der Logiktest prüft erreichbare Wege/Orte, Dialoge, Rätsel, sechs Siegel, das Sternenherz, Nebenaufgaben, direkte Karten- und Türübergänge, Sperren, Käufe, alle 24 Schatztruhen, das Spielende, V1/V2/V3/V4-Speichermigration, Touch- und Querformatsteuerung. Bereits beendete Spielstände behalten menschliche Gestalt und Siegel, starten in Mondhain mit 4 Mondmünzen pro bereits abgeschlossenem Siegel und können das neue Kapitel spielen. Zusätzlich werden alle sechs versteckten Zugänge, ihre Werkzeug-Sperren, die Gegengewichte, das Notizbuch und neue Rätsel geprüft. Der zweite End-to-End-Logiktest spielt Kapitel II durch: Sperren, Erinnerungen, Handwerk, Angriffe, Heilung, Respawn ohne Verlust, Wächter, Endrätsel und Gestaltwechsel. Browser- und Docker-Integrationstests ersetzen diese Prüfungen nicht.
 
 ## Hosting
 

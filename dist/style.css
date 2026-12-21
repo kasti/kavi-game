@@ -37,3 +37,6 @@ html,body{height:100%;overflow:hidden}
 @media (max-width:480px){.vitals{gap:4px;padding:3px 4px;left:5px;bottom:5px}.vitals #hearts{font-size:13px;letter-spacing:0}.vitals button{padding:5px 5px}}
 .vitals:not([hidden])~.prompt{bottom:51px}
 @media (orientation:landscape) and (max-height:520px){.vitals:not([hidden])~.toast{bottom:85px}}
+
+/* V5: puzzle rings and five coupled chambers fit even on small touch screens. */
+.gear-row,.lens-controls{gap:6px;max-width:100%}.gear-button,.lens-controls button{flex:1 1 0;max-width:78px;min-width:0;aspect-ratio:1;height:auto}
