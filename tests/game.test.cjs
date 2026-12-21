@@ -5,7 +5,7 @@ function get(id){if(!elems.has(id))elems.set(id,elem());return elems.get(id)}
 const pad=Object.fromEntries(['up','left','right','down'].map(d=>{const b=elem();b.dataset.dir=d;b.setPointerCapture=()=>{};return [d,b]}));
 const docOn={},winOn={};const on=reg=>(k,f)=>{(reg[k]??=[]).push(f)};const fire=(reg,k,e)=>(reg[k]||[]).forEach(f=>f(e));
 const sandbox={document:{getElementById:get,createElement:elem,querySelectorAll:q=>q==='[data-dir]'?Object.values(pad):[],addEventListener:on(docOn)},window:{innerWidth:1000,addEventListener:on(winOn)},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},console};
-const src=fs.readFileSync('dist/game.js','utf8').replace(/\}\)\(\);\s*$/,'globalThis.hooks={getState:()=>state,keys,held,move,interact,nearest,interactions,collision,closeAll,completed,save,load,draw,resize,updateHUD,maps,houses,links,items,P,treasures,goods,gateReason,doorReason,showMap,showJournal,combatTick,attack,livingFoes,drink,rest,foes,shardSites,memorySites,toolGoods,gems,clues,resourceReady};})();');
+const src=fs.readFileSync('dist/game.js','utf8').replace(/\}\)\(\);\s*$/,'globalThis.hooks={getState:()=>state,keys,held,scale2x,cam,move,interact,nearest,interactions,collision,closeAll,completed,save,load,draw,resize,updateHUD,maps,houses,links,items,P,treasures,goods,gateReason,doorReason,showMap,showJournal,combatTick,attack,livingFoes,drink,rest,foes,shardSites,memorySites,toolGoods,gems,clues,resourceReady};})();');
 vm.runInNewContext(src,sandbox);const h=sandbox.hooks,s=h.getState();
 function choice(label){let b=get('choices').children.find(e=>e.textContent===label);assert.ok(b,label);b.onclick();}
 function click(id){const b=get(id);assert.equal(typeof b.click,'function');b.click();}
@@ -49,7 +49,7 @@ h.showMap();down('left',7);assert.equal(dirs(),'','außerhalb des Spiels keine B
 const css=fs.readFileSync('dist/style.css','utf8');assert.ok(/-webkit-user-select:none/.test(css)&&/-webkit-touch-callout:none/.test(css),'iOS: Markieren und Kontextmenü abgeschaltet');assert.ok(!/\.dpad button:active/.test(css),'kein klebender :active-Zustand');
 console.log('PASS touch controls: release, cancel, multi-touch, stuck pointer recovery, no text selection');
 // Querformat am Handy: breiter Bildausschnitt im Seitenverhältnis der freien Fläche, sonst die bisherigen Größen.
-const world=get('world'),size=()=>world.width+'x'+world.height;
+const world=get('world'),size=()=>h.cam.w+'x'+h.cam.h;
 sandbox.window.matchMedia=()=>({matches:true});sandbox.window.innerWidth=844;sandbox.window.innerHeight=390;h.resize();assert.equal(size(),'352x200','sehr breite Fläche: auf die Kartenbreite begrenzt');
 world.parentElement={getBoundingClientRect:()=>({width:556,height:335})};h.resize();assert.equal(size(),'332x200','Ausschnitt folgt der Fläche zwischen den Tasten');h.draw(3,false);
 world.parentElement={getBoundingClientRect:()=>({width:200,height:335})};h.resize();assert.equal(size(),'200x200','nie schmaler als hoch');
@@ -114,3 +114,9 @@ Object.assign(s,lastSave);
 storage.set('kavi-mondhain-v1',JSON.stringify({version:4,scene:'village',...h.P(25,13),human:true,starHeart:true,dawn:'done',gear:'done',opened:['v1','r2'],gearBag:['pass','torch'],coins:71,wheels:[2,0,1],lantern:[true,false,true],visited:['village','forest'],memories:['word','tide']}));
 const oldV4=h.load();assert.equal(oldV4.version,5);assert.equal(oldV4.coins,71);assert.equal(oldV4.human,true);assert.equal(oldV4.dawn,'done');assert.deepEqual([...oldV4.opened],['v1','r2']);assert.deepEqual([...oldV4.memories],['word','tide']);assert.equal(oldV4.wheels.length,4);assert.equal(oldV4.lantern.length,5);assert.ok(oldV4.explored.village.length>0);
 console.log('PASS V5: expanded maps, all six secret entries, tool lock and unlock, physical two-switch gate, V4 save migration, fog and indirect clues');
+// Weichere Grafik: Scale2x rundet Treppenstufen ab, lässt Flächen und gerade Kanten aber unverändert.
+{const A=1,B=2,grid=(rows)=>Uint32Array.from(rows.flat()),out=(src,w,hh)=>{const d=new Uint32Array(w*hh*4);h.scale2x(src,w,hh,d);return [...d].join('')};
+assert.equal(out(grid([[A,A],[A,A]]),2,2),'1'.repeat(16),'einfarbige Fläche bleibt');
+assert.equal(out(grid([[A,B],[A,B]]),2,2),'1122112211221122','gerade Kante bleibt scharf');
+const diag=out(grid([[A,B,B],[A,A,B],[A,A,A]]),3,3);assert.notEqual(diag,[[A,A,B,B,B,B],[A,A,B,B,B,B],[A,A,A,A,B,B],[A,A,A,A,B,B],[A,A,A,A,A,A],[A,A,A,A,A,A]].flat().join(''),'Treppenstufe an schräger Kante wird abgerundet');
+assert.equal(diag.length,36);h.draw(4,false);console.log('PASS smoother graphics: scale2x keeps flats and straight edges, rounds diagonals');}

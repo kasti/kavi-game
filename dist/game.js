@@ -1,6 +1,11 @@
 (() => {
 'use strict';
-const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false});
+const $=id=>document.getElementById(id),canvas=$('world');
+// Die Welt wird weiter in kleiner Pixelauflösung in einen Puffer gezeichnet (ctx). present() bringt ihn
+// geglättet und in Geräteauflösung auf die sichtbare Fläche (vctx); Schrift wird dort scharf nachgezeichnet.
+const buf=document.createElement('canvas'),ctx=buf.getContext('2d',{alpha:false,willReadFrequently:true}),vctx=canvas.getContext('2d',{alpha:false});
+const textLists=new WeakMap();let frameLabels=[];
+const view={w:0,h:0,scale:1,passes:2,cost:0,frames:0,hi:null,hctx:null,img1:null,img2:null,u1:null,u2:null};
 const T=16,CW=96,CH=70,STORE='kavi-mondhain-v1',keys=new Set(),held=new Map();
 const questKeys=['herb','gear','wisdom','forest','light','stone'];
 const regions={village:{name:'Mondhain',symbol:'▥ ♧',theme:'meadow',desc:'Dorfplatz, Markt, Obstwiesen und sieben Häuser'},forest:{name:'Flüsterwald',symbol:'♠ ♧ ♠',theme:'forest',desc:'Leuchtende Lichtungen und alte Ruinen'},harbor:{name:'Silberhafen',symbol:'≈ ▥ ≈',theme:'coast',desc:'Docks, Leuchtturm und Gezeitenkeller'},mountain:{name:'Nebelgrat',symbol:'▲ ▲',theme:'mountain',desc:'Felswege, Kristallhöhle, Sternwarte und Mondschrein'}};
@@ -533,7 +538,7 @@ const roomLooks={
 };
 const roofPal={green:['#284f41','#478052','#6ca35a','#a3c078'],orange:['#663e39','#b27146','#d89555','#f2bf75'],blue:['#2e4262','#4c6798','#6d91b9','#a4bdcf'],red:['#6b3b40','#a85552','#d57562','#eea186'],purple:['#443953','#76628a','#a28fb5','#c6b6d5'],stone:['#3c4a4b','#647577','#8a9b97','#bdc8b3']};
 const rect=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
-const pxText=(c,s,x,y,color='#ede9c6',size=7)=>{c.fillStyle='#192e2a';c.font='bold '+size+'px monospace';c.textAlign='center';c.textBaseline='top';c.fillText(s,Math.round(x+1),Math.round(y+1));c.fillStyle=color;c.fillText(s,Math.round(x),Math.round(y));};
+const pxText=(c,s,x,y,color='#ede9c6',size=7)=>{if(c===ctx){const m=c.getTransform?.();frameLabels.push({s,x:x+(m?m.e:0),y:y+(m?m.f:0),color,size});return;}const kept=textLists.get(c);if(kept){kept.push({s,x,y,color,size});return;}c.fillStyle='#192e2a';c.font='bold '+size+'px monospace';c.textAlign='center';c.textBaseline='top';c.fillText(s,Math.round(x+1),Math.round(y+1));c.fillStyle=color;c.fillText(s,Math.round(x),Math.round(y));};
 function tileHash(x,y,s=0){return (Math.imul(x+41,73856093)^Math.imul(y+71,19349663)^Math.imul(s+9,83492791))>>>0;}
 function treeArt(c,x,y,p,seed=0,conifer=false){const a=p.tree;rect(c,x+3,y+11,13,4,'#233c3c66');rect(c,x+6,y+5,4,10,'#4e4738');rect(c,x+7,y+6,1,7,'#ad8b59');if(conifer){for(let i=0;i<3;i++){let yy=y-11+i*6,w=7+i*4;rect(c,x+8-Math.floor(w/2),yy,w,6,a[0]);rect(c,x+9-Math.floor(w/2),yy+1,w-2,4,a[1]);rect(c,x+9-Math.floor(w/2),yy+1,Math.floor(w/2),2,a[2]);}rect(c,x+7,y-14,3,4,a[3]);}
 else{rect(c,x+2,y-9,12,4,a[0]);rect(c,x,y-5,16,13,a[0]);rect(c,x+3,y+8,11,3,a[0]);rect(c,x+3,y-9,10,3,a[1]);rect(c,x+2,y-6,13,11,a[1]);rect(c,x+1,y-2,14,7,a[1]);rect(c,x+3,y-6,8,7,a[2]);rect(c,x+8,y-5,5,4,a[2]);rect(c,x+4,y-4,4,2,a[3]);rect(c,x+2,y,3,2,a[2]);rect(c,x+11,y+2,3,2,a[2]);if(seed%7===0){rect(c,x+11,y-1,2,2,'#d7aa69');rect(c,x+5,y+4,2,2,'#d7aa69');}}}
@@ -599,7 +604,7 @@ function furniture(c,m,d){const x=d.x*T,y=d.y*T,w=(d.w||3)*T;
  else if(d.kind==='lamp'){rect(c,x+23,y+4,17,14,'#765c42');rect(c,x+26,y+1,11,18,'#e5bd70');rect(c,x+28,y+4,7,11,state.light==='done'?'#fff3b7':'#9a9975');}
  else{rect(c,x+8,y+8,11,8,'#eadcb7');rect(c,x+9,y+9,4,6,'#c6b28b');rect(c,x+w-15,y+6,8,9,'#89ab8c');}
 }
-function buildBackground(m){const cv=document.createElement('canvas');cv.width=m.w*T;cv.height=m.h*T;const c=cv.getContext('2d',{alpha:false});c.imageSmoothingEnabled=false;const p=palettes[m.theme];
+function buildBackground(m){const cv=document.createElement('canvas');cv.width=m.w*T;cv.height=m.h*T;const c=cv.getContext('2d',{alpha:false});cv.labels=[];if(c!==ctx)textLists.set(c,cv.labels);c.imageSmoothingEnabled=false;const p=palettes[m.theme];
  for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++)drawTile(c,m,x,y);
  // Draw trees and rocks with an upper canopy, never hiding the paths with full foliage.
  for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){const t=m.tiles[y][x];if(t==='tree')treeArt(c,x*T,y*T,p,tileHash(x,y),m.theme==='mountain');if(t==='rock'||t==='crystal')stone(c,x*T,y*T,p,t==='crystal');}
@@ -666,9 +671,9 @@ function marker(c,x,y,symbol,col='#f4dd8a'){x=Math.round(x);y=Math.round(y);rect
 // Steuerkreuz und Aktionstaste. Der Bildausschnitt übernimmt deren Seitenverhältnis, damit kein Rand bleibt.
 const LANDSCAPE='(orientation:landscape) and (max-height:520px)';
 function landscapeCam(){if(!window.matchMedia?.(LANDSCAPE)?.matches)return null;const box=canvas.parentElement?.getBoundingClientRect?.();const ratio=box&&box.height>50?box.width/box.height:window.innerWidth/window.innerHeight;const h=200;return {w:Math.max(200,Math.min(352,Math.round(h*ratio/2)*2)),h};}
-function resize(){const m=window.innerWidth<=700,land=landscapeCam();cam.w=land?land.w:m?224:352;cam.h=land?land.h:m?224:220;canvas.width=cam.w;canvas.height=cam.h;canvas.style.aspectRatio=cam.w+'/'+cam.h;ctx.imageSmoothingEnabled=false;}
+function resize(){const m=window.innerWidth<=700,land=landscapeCam();cam.w=land?land.w:m?224:352;cam.h=land?land.h:m?224:220;buf.width=cam.w;buf.height=cam.h;canvas.style.aspectRatio=cam.w+'/'+cam.h;ctx.imageSmoothingEnabled=false;view.w=0;}
 window.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>setTimeout(resize,250));resize();
-function draw(t,walking){const m=maps[state.scene],bg=backgrounds[m.id];cam.x=Math.max(0,Math.min(bg.width-cam.w,Math.round(state.x-cam.w/2)));cam.y=Math.max(0,Math.min(bg.height-cam.h,Math.round(state.y-cam.h/2)));ctx.fillStyle='#162b30';ctx.fillRect(0,0,cam.w,cam.h);ctx.save();ctx.translate(-cam.x,-cam.y);ctx.drawImage(bg,0,0);
+function draw(t,walking){frameLabels.length=0;const m=maps[state.scene],bg=backgrounds[m.id];cam.x=Math.max(0,Math.min(bg.width-cam.w,Math.round(state.x-cam.w/2)));cam.y=Math.max(0,Math.min(bg.height-cam.h,Math.round(state.y-cam.h/2)));ctx.fillStyle='#162b30';ctx.fillRect(0,0,cam.w,cam.h);ctx.save();ctx.translate(-cam.x,-cam.y);ctx.drawImage(bg,0,0);
  // Water glints animate at a native pixel scale without resampling the map.
  if(regions[m.id])for(let y=Math.max(0,Math.floor(cam.y/T));y<Math.min(m.h,Math.ceil((cam.y+cam.h)/T));y++)for(let x=Math.max(0,Math.floor(cam.x/T));x<Math.min(m.w,Math.ceil((cam.x+cam.w)/T));x++)if(m.tiles[y][x]==='water'&&(tileHash(x,y)+Math.floor(t*2))%13===0)rect(ctx,x*T+4,y*T+8,5,1,palettes[m.theme].water[2]);
  for(const i of items)if(i.scene===m.id&&!state.collected.includes(i.id)&&state[i.quest]!=='done')itemArt(ctx,i,t);
@@ -685,6 +690,25 @@ function draw(t,walking){const m=maps[state.scene],bg=backgrounds[m.id];cam.x=Ma
  if(target){rect(ctx,target.x-3,target.y+4,7,1,'#f5e8a7');rect(ctx,target.x-4,target.y+3,1,2,'#f5e8a7');rect(ctx,target.x+4,target.y+3,1,2,'#f5e8a7');}
  if(m.id==='dusk'||m.id==='marsh'){for(let i=0;i<25;i++){const x=(i*173+Math.floor(t*7)+17)%(m.w*T),y=(i*73+Math.floor(6*Math.sin(t+i))+31+m.h*T)%(m.h*T);if(Math.floor(t*2+i)%4!==0)rect(ctx,x,y,1+(i%2),1,'#c7e9ae88');}}
  ctx.restore();
+ present(bg);
+}
+// Kantenglättung für Pixelgrafik (Scale2x/EPX): verdoppelt das Bild und rundet dabei Treppenstufen an
+// schrägen Kanten ab; einfarbige Flächen und gerade Kanten bleiben unverändert. Arbeitet auf 32-Bit-Pixeln.
+function scale2x(src,w,h,dst){const W=w*2;for(let y=0;y<h;y++){const mid=y*w,up=y>0?mid-w:mid,dn=y<h-1?mid+w:mid;let o=y*2*W;for(let x=0;x<w;x++,o+=2){const E=src[mid+x],B=src[up+x],H=src[dn+x],D=src[x>0?mid+x-1:mid+x],F=src[x<w-1?mid+x+1:mid+x];let a=E,b=E,c=E,d=E;if(B!==H&&D!==F){if(D===B)a=D;if(B===F)b=F;if(D===H)c=D;if(H===F)d=F;}dst[o]=a;dst[o+1]=b;dst[o+W]=c;dst[o+W+1]=d;}}}
+function fitView(){const box=canvas.getBoundingClientRect?.(),dpr=Math.min(window.devicePixelRatio||1,3);const scale=box&&box.width>0&&box.height>0?Math.min(box.width/cam.w,box.height/cam.h)*dpr:2,w=Math.max(1,Math.round(cam.w*scale)),h=Math.max(1,Math.round(cam.h*scale));if(w===view.w&&h===view.h)return;view.w=w;view.h=h;view.scale=w/cam.w;canvas.width=w;canvas.height=h;if(canvas.style)canvas.style.imageRendering='auto';view.img1=null;}
+function present(bg){fitView();const S=view.scale,w=cam.w,h=cam.h;let done=false;
+ if(S>1.2&&typeof ImageData!=='undefined'){const t0=performance.now(),src=ctx.getImageData?.(0,0,w,h);if(src&&src.data){
+  if(!view.img1){view.img1=new ImageData(w*2,h*2);view.u1=new Uint32Array(view.img1.data.buffer);view.img2=new ImageData(w*4,h*4);view.u2=new Uint32Array(view.img2.data.buffer);view.hi=view.hi||document.createElement('canvas');view.hctx=view.hi.getContext('2d',{alpha:false});}
+  const two=view.passes===2&&S>2.4,img=two?view.img2:view.img1;scale2x(new Uint32Array(src.data.buffer),w,h,view.u1);if(two)scale2x(view.u1,w*2,h*2,view.u2);
+  if(view.hi.width!==img.width||view.hi.height!==img.height){view.hi.width=img.width;view.hi.height=img.height;}view.hctx.putImageData(img,0,0);
+  vctx.imageSmoothingEnabled=true;vctx.imageSmoothingQuality='high';vctx.drawImage(view.hi,0,0,view.w,view.h);done=true;
+  // Langsame Geräte: nach 40 Bildern mit im Schnitt über 9 ms nur noch einmal glätten.
+  view.cost+=performance.now()-t0;if(++view.frames===40){if(view.cost/40>9)view.passes=1;view.cost=0;view.frames=0;}}}
+ if(!done){vctx.imageSmoothingEnabled=false;vctx.drawImage(buf,0,0,view.w,view.h);}
+ // Schrift und Symbole in Geräteauflösung: Beschriftungen des Hintergrunds (Weltkoordinaten) und des aktuellen Bilds.
+ vctx.textAlign='center';vctx.textBaseline='top';const o=Math.max(1,Math.round(S*.8));
+ const put=(l,x,y)=>{if(x<-60||y<-20||x>w+60||y>h+20)return;vctx.font='bold '+(l.size*S).toFixed(1)+'px ui-monospace,Menlo,Consolas,monospace';const px=Math.round(x*S),py=Math.round(y*S);vctx.fillStyle='#192e2a';vctx.fillText(l.s,px+o,py+o);vctx.fillStyle=l.color;vctx.fillText(l.s,px,py);};
+ for(const l of bg?.labels||[])put(l,l.x-cam.x,l.y-cam.y);for(const l of frameLabels)put(l,l.x,l.y);
 }
 function tick(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;let walking=false;if(screen==='play'){state.seconds+=dt;walking=move(dt);npcTick(dt);combatTick(dt);saveClock+=dt;if(saveClock>3){save();saveClock=0;}}updateHUD();draw(elapsed,walking);requestAnimationFrame(tick);}
 if(collision(state.x,state.y)){state.scene='village';Object.assign(state,P(25,13));}
