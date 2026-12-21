@@ -25,7 +25,8 @@ html,body{height:100%;overflow:hidden}
 .prompt{bottom:6px;font-size:12px;padding:5px 9px}.toast{top:auto;bottom:38px;font-size:12px}
 .dialogue{left:max(12px,12%);right:max(12px,12%);bottom:8px;padding:10px;gap:9px;max-height:calc(100dvh - 16px);overflow:auto}.portrait{width:42px;height:42px;font-size:25px}.dialogue p{font-size:14px;margin:4px 0 8px}
 .overlay{padding:8px}.modal{max-height:calc(100dvh - 16px);padding:14px;width:min(640px,100%)}.modal .hero{width:84px;height:84px;margin-top:0}.modal h1{font-size:28px}.modal h2{font-size:21px;margin:2px 0 6px}.modal p{font-size:14px;margin:6px 0 10px}
-.modal .world-map{grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0}
+/* Sechs Regionen in einer Reihe, damit die Karte samt Knopf ohne Scrollen in die geringe Höhe passt. */
+.modal:has(.world-map){width:min(860px,100%)}.modal .world-map{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:6px 0}.modal .map-region-info{padding:5px 4px;min-height:0}.modal .world-map b{font-size:clamp(9px,1.4vw,13px);letter-spacing:0;overflow-wrap:anywhere}.modal .world-map small,.modal .world-map .map-you{font-size:10px}
 }
 
 
