@@ -4,6 +4,10 @@ const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext(
 const T=16,CW=64,CH=46,STORE='kavi-mondhain-v1',keys=new Set(),held=new Map();
 const questKeys=['herb','gear','wisdom','forest','light','stone'];
 const regions={village:{name:'Mondhain',symbol:'▥ ♧',theme:'meadow',desc:'Dorfplatz, Markt, Obstwiesen und sieben Häuser'},forest:{name:'Flüsterwald',symbol:'♠ ♧ ♠',theme:'forest',desc:'Leuchtende Lichtungen und alte Ruinen'},harbor:{name:'Silberhafen',symbol:'≈ ▥ ≈',theme:'coast',desc:'Docks, Leuchtturm und Gezeitenkeller'},mountain:{name:'Nebelgrat',symbol:'▲ ▲',theme:'mountain',desc:'Felswege, Kristallhöhle, Sternwarte und Mondschrein'}};
+Object.assign(regions,{
+ dusk:{name:'Dämmerhain',symbol:'☾ ♠',theme:'dusk',desc:'Moosige Sternenwege, Nachtwacht, Kompasswerkstatt'},
+ marsh:{name:'Ruinenmoor',symbol:'≈ ✦',theme:'marsh',desc:'Sumpfinseln, drei Wächter und der Echotempel'}
+});
 const houses=[
 {id:'garden',area:'village',name:'Kräuterhaus',x:5,y:5,w:6,h:5,roof:'green',npc:'Edda',color:'green',quest:'herb'},
 {id:'forge',area:'village',name:'Werkstatt',x:17,y:5,w:6,h:5,roof:'orange',npc:'Borik',color:'orange',quest:'gear'},
@@ -24,6 +28,12 @@ houses.push(
  {id:'tidecellar',area:'harbor',name:'Gezeitenkeller',x:52,y:9,w:7,h:5,roof:'stone',npc:'',color:'blue'},
  {id:'observatory',area:'mountain',name:'Sternwarte',x:51,y:30,w:8,h:6,roof:'purple',npc:'',color:'purple'}
 );
+houses.push(
+ {id:'watch',area:'dusk',name:'Nachtwacht',x:10,y:7,w:8,h:6,roof:'purple',npc:'Mara',color:'purple'},
+ {id:'compass',area:'dusk',name:'Kompasswerkstatt',x:37,y:8,w:9,h:6,roof:'orange',npc:'Silas',color:'orange'},
+ {id:'marsharchive',area:'marsh',name:'Versunkenes Archiv',x:9,y:8,w:9,h:6,roof:'stone',npc:'Iria',color:'mint'},
+ {id:'echotemple',area:'marsh',name:'Echotempel',x:47,y:7,w:11,h:8,roof:'stone',npc:'',color:'purple'}
+);
 const houseBy=Object.fromEntries(houses.map(h=>[h.id,h]));
 const P=(x,y)=>({x:x*T+8,y:y*T+8}),tile=(x,y)=>Math.floor(y/T)+','+Math.floor(x/T);
 const links={
@@ -32,13 +42,16 @@ forest:[{to:'village',x:1,y:17,tx:60,ty:17,dir:'left'},{to:'mountain',x:24,y:44,
 harbor:[{to:'village',x:24,y:1,tx:24,ty:42,dir:'up'},{to:'mountain',x:62,y:17,tx:3,ty:17,gate:'ridge',dir:'right'}],
 mountain:[{to:'forest',x:24,y:1,tx:24,ty:42,dir:'up'},{to:'harbor',x:1,y:17,tx:60,ty:17,dir:'left'}]
 };
-const gateReason=l=>l.gate==='bridge'&&state.gear!=='done'?'Die Waldbrücke ist kaputt. Hilf Borik in der Werkstatt.':l.gate==='pass'&&!state.gearBag.includes('pass')?'Du brauchst einen Hafenpass aus Joris Handelshaus.':l.gate==='ridge'&&(state.forest!=='done'||state.light!=='done')?'Der Gebirgspfad öffnet sich erst mit Wald- und Lichtsiegel.':null;
+links.forest.push({to:'dusk',x:62,y:17,tx:3,ty:17,gate:'dawn',dir:'right'});
+links.dusk=[{to:'forest',x:1,y:17,tx:60,ty:17,dir:'left'},{to:'marsh',x:30,y:44,tx:30,ty:3,gate:'compass',dir:'down'}];
+links.marsh=[{to:'dusk',x:30,y:1,tx:30,ty:42,dir:'up'}];
+const gateReason=l=>l.gate==='dawn'&&state.dawn==='new'?'Schatten versperren den Weg. Suche den Raben im östlichen Flüsterwald.':l.gate==='compass'&&!state.gearBag.includes('compass')?'Du benötigst den Nachtkompass von Silas.':l.gate==='bridge'&&state.gear!=='done'?'Die Waldbrücke ist kaputt. Hilf Borik in der Werkstatt.':l.gate==='pass'&&!state.gearBag.includes('pass')?'Du brauchst einen Hafenpass aus Joris Handelshaus.':l.gate==='ridge'&&(state.forest!=='done'||state.light!=='done')?'Der Gebirgspfad öffnet sich erst mit Wald- und Lichtsiegel.':null;
 const goods=[{id:'pass',name:'Hafenpass',cost:8,desc:'Öffnet den Südweg nach Silberhafen.'},{id:'torch',name:'Kristalllaterne',cost:12,desc:'Erhellt die Kristallhöhle in Nebelgrat.'},{id:'boots',name:'Wanderstiefel',cost:10,desc:'Du läufst dauerhaft 25 % schneller.'}];
 const treasures=[
  ['v1','village',12,12,6],['v2','village',53,24,7],['v3','village',18,40,8],['v4','village',56,39,6],
  ['f1','forest',53,10,7],['f2','forest',55,36,9],['f3','forest',13,39,6],['f4','ruin',21,15,5],
  ['h1','harbor',44,11,7],['h2','harbor',54,23,8],['h3','warehouse',8,8,7],['h4','tidecellar',19,14,9],
- ['m1','mountain',48,10,10],['m2','mountain',44,39,8],['m3','mountain',13,38,10],['m4','observatory',28,16,12]
+ ['m1','mountain',48,10,10],['m2','mountain',44,39,8],['m3','mountain',13,38,10],['m4','observatory',28,16,12],['d1','dusk',7,32,8],['d2','dusk',54,12,10],['d3','dusk',51,38,10],['d4','watch',19,14,6],['r1','marsh',7,35,10],['r2','marsh',54,38,12],['r3','marsharchive',23,15,8],['r4','echotemple',29,19,15]
 ].map(([id,scene,x,y,value])=>({id,scene,x,y,value}));
 const items=[
  {id:'f0',scene:'village',x:8,y:14,kind:'flower',quest:'herb'},
@@ -70,10 +83,19 @@ const questInfo={
  amber:{icon:'◇',title:'Bernstein für Taro',npc:'Taro',place:'Rathaus, Mondhain',goal:'Finde 3 Bernsteine im Flüsterwald und in der Eichenruine.',total:3,kind:'Bernsteine',item:'amber'}
 };
 questInfo.echo={icon:'✧',title:'Die zerbrochene Sternkarte',npc:'Rhea',place:'Kartenhaus, Mondhain',goal:'Finde je einen Sternsplitter im östlichen Flüsterwald, Gezeitenkeller und östlichen Nebelgrat.',total:3,kind:'Sternsplitter'};
-const fresh=()=>({version:3,coins:0,gearBag:[],opened:[],echo:'new',starHeart:false,scene:'village',...P(25,13),dir:'down',herb:'new',gear:'new',wisdom:'new',forest:'new',light:'new',stone:'new',letter:'new',amber:'new',collected:[],wheels:[0,0,0],lantern:[false,false,false],runes:[],human:false,seconds:0,visited:['village']});
+// Chapter II: independent progression, preserving all Chapter I flags.
+const memorySites=[{id:'word',scene:'archive',x:14,y:12,label:'Nelas Erinnerungswort',hint:'Bibliothek in Mondhain'},{id:'tide',scene:'tidecellar',x:18,y:15,label:'Gezeiten-Erinnerung',hint:'Gezeitenkeller in Silberhafen'}];
+const shardSites=[{id:'s1',scene:'dusk',x:17,y:22},{id:'s2',scene:'dusk',x:45,y:23},{id:'s3',scene:'dusk',x:54,y:34},{id:'s4',scene:'dusk',x:12,y:36},{id:'s5',scene:'marsh',x:39,y:36}];
+const foes=[
+ {id:'d-wisp',scene:'dusk',x:23,y:26,name:'Schattenlicht',hp:2,coins:3},{id:'d-creep',scene:'dusk',x:51,y:23,name:'Nebelwesen',hp:2,coins:3},
+ {id:'m-west',scene:'marsh',x:14,y:26,name:'Wächter der Wurzeln',hp:3,coins:5},{id:'m-south',scene:'marsh',x:31,y:35,name:'Wächter der Wellen',hp:3,coins:5},{id:'m-east',scene:'marsh',x:50,y:25,name:'Wächter der Sterne',hp:3,coins:5},
+ {id:'echo-keeper',scene:'echotemple',x:18,y:7,name:'Echowächter',hp:5,coins:12}
+];
+const beaconSites=[{id:'west',foe:'m-west',x:14,y:22,name:'Wurzellicht'},{id:'south',foe:'m-south',x:31,y:31,name:'Wellenlicht'},{id:'east',foe:'m-east',x:50,y:21,name:'Sternlicht'}];
+const fresh=()=>({version:4,dawn:'new',memories:[],shards:0,harvested:[],defeated:[],beacons:[],echoRunes:[],health:5,hearts:5,elixirs:0,foxMode:false,coins:0,gearBag:[],opened:[],echo:'new',starHeart:false,scene:'village',...P(25,13),dir:'down',herb:'new',gear:'new',wisdom:'new',forest:'new',light:'new',stone:'new',letter:'new',amber:'new',collected:[],wheels:[0,0,0],lantern:[false,false,false],runes:[],human:false,seconds:0,visited:['village']});
 function load(){try{
- const old=JSON.parse(localStorage.getItem(STORE)||'null');if(!old||![1,2,3].includes(old.version))return null;
- const s={...fresh(),...old,version:3};if(!regions[s.scene]&&!houseBy[s.scene])s.scene='village';
+ const old=JSON.parse(localStorage.getItem(STORE)||'null');if(!old||![1,2,3,4].includes(old.version))return null;
+ const s={...fresh(),...old,version:4};if(!regions[s.scene]&&!houseBy[s.scene])s.scene='village';
  if(old.version===1){s.collected=Array.isArray(old.flowers)?old.flowers.filter(n=>[0,1,2].includes(n)).map(n=>'f'+n):[];}
  if(old.version<3){s.scene='village';Object.assign(s,P(25,13));s.coins=4*questKeys.filter(q=>s[q]==='done').length;}
  for(const q of [...questKeys,'letter','amber','echo'])if(!['new','active','done'].includes(s[q]))s[q]='new';
@@ -84,6 +106,16 @@ function load(){try{
  if(!Array.isArray(s.lantern)||s.lantern.length!==3)s.lantern=[false,false,false];else s.lantern=s.lantern.map(Boolean);
  if(!Array.isArray(s.runes)||s.runes.length>3||s.runes.some((n,i)=>n!==[1,2,0][i]))s.runes=[];
  if(!Number.isFinite(s.seconds)||s.seconds<0)s.seconds=0;
+ if(!['new','active','done'].includes(s.dawn))s.dawn='new';
+ for(const [k,allowed] of [['memories',memorySites.map(x=>x.id)],['harvested',shardSites.map(x=>x.id)],['defeated',foes.map(x=>x.id)],['beacons',beaconSites.map(x=>x.id)]])s[k]=Array.isArray(s[k])?[...new Set(s[k].filter(x=>allowed.includes(x)))]:[];
+ s.hearts=s.gearBag.includes('heart-charm')?6:5;
+ s.health=Number.isInteger(s.health)?Math.max(1,Math.min(s.hearts,s.health)):s.hearts;
+ s.shards=Number.isSafeInteger(s.shards)&&s.shards>=0?s.shards:0;
+ s.elixirs=Number.isSafeInteger(s.elixirs)&&s.elixirs>=0?Math.min(99,s.elixirs):0;
+ s.foxMode=!!s.foxMode;
+ if(!Array.isArray(s.echoRunes)||s.echoRunes.length>3||s.echoRunes.some((v,i)=>v!==['root','wave','star'][i]))s.echoRunes=[];
+ if(s.dawn==='new'&&['dusk','marsh'].includes(regions[s.scene]?s.scene:houseBy[s.scene]?.area)){s.scene='forest';Object.assign(s,P(53,17));}
+
  return s;
 }catch{return null;}}
 let saved=load(),state=saved||fresh(),screen='menu',target=null,last=performance.now(),elapsed=0,stepClock=0,saveClock=0,toastTimer=0,cam={x:0,y:0,w:320,h:200};
@@ -98,12 +130,12 @@ function wire(id,fn){$(id)?.addEventListener('click',fn);}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true;},3100);}
 function talk(name,emoji,text,buttons=[{label:'Weiter',fn:closeAll}]){mode('dialogue');$('overlay').hidden=true;$('speaker').textContent=name;$('speech').textContent=text;$('portrait').innerHTML=emoji==='kavi'?'<img src="assets/kavi.png" alt="Kavi">':emoji;const box=$('choices');box.replaceChildren();buttons.forEach(b=>{const el=document.createElement('button');el.className='choice'+(buttons.length===1?' primaryChoice':'');el.textContent=b.label;el.onclick=()=>{b.fn();save();};box.append(el);});$('dialogue').hidden=false;}
 function gain(q){if(state[q]==='done')return;state[q]='done';state.coins+=4;save();toast((questInfo[q].seal?'Siegel '+questInfo[q].seal+' erhalten!':'Aufgabe abgeschlossen!')+' +4 Mondmünzen');}
-function startMenu(){setModal(`<img class="hero" src="assets/kavi.png" alt="Kavi, der mintfarbene Fuchs"><h1 id="dialog-title"><span>Kavi</span>Der Fluch von Mondhain</h1><p>Ein alter Mondzauber hat dich in einen Fuchs verwandelt. Erkunde vier größere Regionen, sammle Mondmünzen, öffne neue Wege und finde das Sternenherz. Sechs Siegel und das Herz können den Fluch brechen.</p><div class="buttons"><button class="primary" id="start">${saved?'Abenteuer fortsetzen':'Abenteuer starten'}</button>${saved?'<button class="secondary" id="restart-menu">Neues Spiel</button>':''}</div><p class="hint">Pixel-Abenteuer · Tastatur oder Touch</p>`);mode('menu');wire('start',()=>{closeAll();save();if(!saved)toast('Besuche Edda im Kräuterhaus!');});wire('restart-menu',confirmReset);}
-function confirmReset(){const wasMenu=screen==='menu';setModal('<div class="emblem">↻</div><h2 id="dialog-title">Neues Abenteuer?</h2><p>Dein bisheriger Spielfortschritt wird auf diesem Gerät zurückgesetzt.</p><div class="buttons"><button id="reset-yes" class="primary">Neues Spiel starten</button><button id="reset-no" class="secondary">Zurück</button></div>');wire('reset-yes',()=>{state=fresh();saved=null;closeAll();save();toast('Ein neues Abenteuer beginnt.');});wire('reset-no',()=>wasMenu?startMenu():pauseMenu());}
+function startMenu(){setModal(`<img class="hero" src="assets/kavi.png" alt="Kavi, der mintfarbene Fuchs"><h1 id="dialog-title"><span>Kavi</span>Der Fluch von Mondhain</h1><p>Ein alter Mondzauber hat dich in einen Fuchs verwandelt. Erkunde sechs Regionen, öffne neue Wege und finde das Sternenherz. Nach dem Fluch wartet Kapitel II: Der Ruf der Dämmerung.</p><div class="buttons"><button class="primary" id="start">${saved?'Abenteuer fortsetzen':'Abenteuer starten'}</button>${saved?'<button class="secondary" id="restart-menu">Neues Spiel</button>':''}</div><p class="hint">Version 4.0 · Retro-Rollenspiel · Tastatur oder Touch</p>`);mode('menu');wire('start',()=>{closeAll();save();if(!saved)toast('Besuche Edda im Kräuterhaus!');else if(state.human&&state.dawn==='new')toast('Neues Kapitel: Ein Rabe wartet im östlichen Flüsterwald.');});wire('restart-menu',confirmReset);}
+function confirmReset(){const wasMenu=screen==='menu';setModal('<div class="emblem">↻</div><h2 id="dialog-title">Neues Abenteuer?</h2><p>Dein bisheriger Spielfortschritt wird auf diesem Gerät zurückgesetzt.</p><div class="buttons"><button id="reset-yes" class="primary">Neues Spiel starten</button><button id="reset-no" class="secondary">Zurück</button></div>');wire('reset-yes',()=>{state=fresh();saved=null;combatants.clear();attackDelay=0;hurtDelay=0;flashTime=0;closeAll();save();toast('Ein neues Abenteuer beginnt.');});wire('reset-no',()=>wasMenu?startMenu():pauseMenu());}
 function pauseMenu(){if(screen==='menu')return;save();setModal('<h2 id="dialog-title">Pause</h2><p>Dein Fortschritt wird automatisch auf diesem Gerät gespeichert.</p><div class="buttons"><button class="primary" id="resume">Weiterspielen</button><button class="secondary" id="pause-new">Neues Spiel</button></div>');wire('resume',closeAll);wire('pause-new',confirmReset);}
 function questDescription(q){const a=questInfo[q],s=state[q];if(s==='done')return a.seal?'Siegel '+a.seal+' erhalten':'Abgeschlossen';if(s==='new')return 'Sprich mit '+a.npc+' · '+a.place;if(a.total){const n=count(q);return n+'/'+a.total+' '+a.kind+' · '+(n===a.total?(q==='light'?'Leuchtturm aktivieren':'Kehre zu '+a.npc+' zurück'):(q==='forest'?'Wald & Ruine erkunden':q==='light'?'Docks & Eichenruine erkunden':q==='amber'?'Wald & Ruine erkunden':q==='echo'?'Östlicher Wald, Gezeitenkeller, östliches Gebirge':'Wiesen in Mondhain erkunden'));}if(q==='stone')return 'Runen '+state.runes.length+'/3 · Kristallhöhle';return a.goal;}
-function showJournal(){if(screen!=='play')return;const row=q=>`<li class="${state[q]==='done'?'done':''}"><span class="icon">${state[q]==='done'?'✓':questInfo[q].icon}</span><div><strong>${questInfo[q].title}</strong><small>${questDescription(q)}</small></div></li>`;setModal(`<h2 id="dialog-title">Aufgabenbuch</h2><p>${completed()}/6 Siegel · ${state.starHeart?'Sternenherz gefunden':state.human?'Fluch gebrochen · Neues Kapitel: Sternenherz':'Mondschrein in Nebelgrat'}</p><ul class="quest-list">${questKeys.map(row).join('')}</ul><h2 style="font-size:18px">Sternenherz</h2><ul class="quest-list">${row('echo')}<li class="${state.starHeart?'done':''}"><span class="icon">✦</span><div><strong>Das Herz der Sternwarte</strong><small>${state.starHeart?'Gefunden':'Sternenschlüssel und sechs Siegel nötig'}</small></div></li></ul><h2 style="font-size:18px">Nebenaufgaben</h2><ul class="quest-list">${['letter','amber'].map(row).join('')}</ul><p class="wallet">● ${state.coins} Mondmünzen · ${state.gearBag.length?goods.filter(g=>state.gearBag.includes(g.id)).map(g=>g.name).join(' · '):'Noch keine Ausrüstung'}</p><button class="primary" id="journal-close">Weiterspielen</button>`);wire('journal-close',closeAll);}
-function showMap(){if(screen!=='play')return;setModal(`<h2 id="dialog-title">Weltkarte</h2><p>Wege am Rand verbinden die Gebiete ohne Bestätigung. Gold = Standort, rot = gesperrter Weg.</p><div class="world-map">${Object.entries(regions).map(([id,r])=>`<div class="map-region ${area()===id?'current':''}"><canvas class="map-preview" id="map-preview-${id}" width="144" height="102" aria-label="Karte von ${r.name}"></canvas><div class="map-region-info"><b>${r.name}</b><small>${area()===id?'<span class="map-you">◆ Du bist hier</span>':state.visited.includes(id)?'Erkundet':'Noch nicht besucht'}</small></div></div>`).join('')}</div><button class="primary" id="map-close">Weiterspielen</button>`);for(const id of Object.keys(regions)){const cv=$('map-preview-'+id),c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(backgrounds[id],0,0,144,102);for(const l of links[id]){const p=P(l.x,l.y);rect(c,p.x/maps[id].w/T*144-2,p.y/maps[id].h/T*102-2,4,4,gateReason(l)?'#e98479':'#ece3ae');}if(area()===id){const p=regions[state.scene]?state:houseDoor(houseBy[state.scene]);const x=p.x/(maps[id].w*T)*144,y=p.y/(maps[id].h*T)*102;rect(c,x-3,y-3,7,7,'#162a33');rect(c,x-2,y-2,5,5,'#ffde87');rect(c,x-1,y-1,3,3,'#fff5ce');}}wire('map-close',closeAll);}
+function showJournal(){if(screen!=='play')return;const row=q=>`<li class="${state[q]==='done'?'done':''}"><span class="icon">${state[q]==='done'?'✓':questInfo[q].icon}</span><div><strong>${questInfo[q].title}</strong><small>${questDescription(q)}</small></div></li>`;setModal(`<h2 id="dialog-title">Aufgabenbuch</h2><p>${completed()}/6 Siegel · ${state.starHeart?'Sternenherz gefunden':state.human?'Fluch gebrochen · Neues Kapitel: Sternenherz':'Mondschrein in Nebelgrat'}</p><ul class="quest-list">${questKeys.map(row).join('')}</ul><h2 style="font-size:18px">Sternenherz</h2><ul class="quest-list">${row('echo')}<li class="${state.starHeart?'done':''}"><span class="icon">✦</span><div><strong>Das Herz der Sternwarte</strong><small>${state.starHeart?'Gefunden':'Sternenschlüssel und sechs Siegel nötig'}</small></div></li></ul><h2 style="font-size:18px">Kapitel II – Der Ruf der Dämmerung</h2><ul class="quest-list"><li class="${state.dawn==='done'?'done':''}"><span class="icon">☾</span><div><strong>Der Ruf des Raben</strong><small>${dawnObjective()}</small></div></li><li><span class="icon">◆</span><div><strong>Reiseausrüstung</strong><small>${state.memories.length}/2 Erinnerungen · ${state.shards} Glanzsplitter · ${state.beacons.length}/3 Lichter · ${state.defeated.length}/6 Schattenwesen</small></div></li></ul><h2 style="font-size:18px">Nebenaufgaben</h2><ul class="quest-list">${['letter','amber'].map(row).join('')}</ul><p class="wallet">● ${state.coins} Mondmünzen · ${state.gearBag.length?[...goods,{id:'compass',name:'Nachtkompass'},{id:'heart-charm',name:'Herzanhänger'}].filter(g=>state.gearBag.includes(g.id)).map(g=>g.name).join(' · '):'Noch keine Ausrüstung'}</p><button class="primary" id="journal-close">Weiterspielen</button>`);wire('journal-close',closeAll);}
+function showMap(){if(screen!=='play')return;setModal(`<h2 id="dialog-title">Weltkarte</h2><p>Wege am Rand verbinden die Gebiete ohne Bestätigung. Gold = Standort, rot = gesperrter Weg.</p><div class="world-map">${Object.entries(regions).map(([id,r])=>`<div class="map-region ${area()===id?'current':''}"><canvas class="map-preview" id="map-preview-${id}" width="144" height="102" aria-label="Karte von ${r.name}"></canvas><div class="map-region-info"><b>${r.name}</b><small>${area()===id?'<span class="map-you">◆ Du bist hier</span>':state.visited.includes(id)?'Erkundet':'Noch nicht besucht'}</small></div></div>`).join('')}</div><button class="primary" id="map-close">Weiterspielen</button>`);for(const id of Object.keys(regions)){const cv=$('map-preview-'+id),c=cv.getContext('2d');c.imageSmoothingEnabled=false;if(['dusk','marsh'].includes(id)&&!state.visited.includes(id)){rect(c,0,0,144,102,'#20343e');pxText(c,'? Unentdeckt',72,45,'#9badaf',9);continue;}c.drawImage(backgrounds[id],0,0,144,102);for(const l of links[id]){const p=P(l.x,l.y);rect(c,p.x/maps[id].w/T*144-2,p.y/maps[id].h/T*102-2,4,4,gateReason(l)?'#e98479':'#ece3ae');}if(area()===id){const p=regions[state.scene]?state:houseDoor(houseBy[state.scene]);const x=p.x/(maps[id].w*T)*144,y=p.y/(maps[id].h*T)*102;rect(c,x-3,y-3,7,7,'#162a33');rect(c,x-2,y-2,5,5,'#ffde87');rect(c,x-1,y-1,3,3,'#fff5ce');}}wire('map-close',closeAll);}
 function arrive(q,msg,emoji){const a=questInfo[q];talk(a.npc,emoji,msg,[{label:'Ich helfe dir!',fn:()=>{state[q]='active';closeAll();toast('Neue Aufgabe: '+a.title);}}]);}
 function collectionQuest(q,emoji,intro,end){const a=questInfo[q],s=state[q];if(s==='new')arrive(q,intro,emoji);else if(s==='done')talk(a.npc,emoji,'Danke, Kavi! Deine Hilfe hat viel verändert.');else if(count(q)>=a.total){gain(q);talk(a.npc,emoji,end);}else talk(a.npc,emoji,`Du hast ${count(q)} von ${a.total} ${a.kind}. ${a.goal}`);}
 function botanist(){collectionQuest('herb','🌿','Ach, ein verzauberter Fuchs! Drei Mondblumen wachsen auf den Wiesen von Mondhain. Bring sie mir, und ich schenke dir das Siegel des Lebens.','Wunderschön! Nimm das Siegel des Lebens.');}
@@ -123,11 +155,56 @@ function cartographer(){collectionQuest('echo','🗺️','Die Sternkarte ist in 
 function starPuzzle(){if(state.starHeart){talk('Kavi','kavi','Das Sternenherz ist sicher.');return;}setModal(`<h2 id="dialog-title">Die Sternwarte</h2><p>Die alte Karte zeigt: Wenn Sonne und Mond sich begegnen, erwacht der Stern. Welches Symbol gehört in die Mitte?</p><div class="target-seq">☼ ? ☾</div><div class="buttons"><button class="secondary" id="star-wave">≈ Welle</button><button class="secondary" id="star-answer">✦ Stern</button><button class="secondary" id="star-leaf">✿ Blatt</button><p id="star-message" class="gear-message"></p></div><button id="star-close" class="primary">Zurück</button>`);for(const id of ['star-wave','star-leaf'])wire(id,()=>{$('star-message').textContent='Das Symbol passt nicht in die Sternkarte.';});wire('star-answer',()=>{if(!state.starHeart){state.starHeart=true;state.coins+=8;save();}talk('Sternwarte','✦','Du hast das Sternenherz gefunden! Geh mit den sechs Siegeln zum Mondschrein.');});wire('star-close',closeAll);}
 function openChest(t){if(state.opened.includes(t.id))return;state.opened.push(t.id);state.coins+=t.value;save();toast('Schatz gefunden! +'+t.value+' Mondmünzen');}
 function shrine(){if(!state.starHeart&&completed()===6){talk('Mondschrein','☾','Die sechs Siegel warten auf das Sternenherz. Rhea im Kartenhaus von Mondhain kennt die Geschichte.');return;}if(state.human&&completed()===6){talk('Mondschrein','☾','Du hast das Sternenherz zurückgebracht. Mondhain und seine Bewohner sind wieder sicher. Danke, Kavi!');return;}if(completed()<6){talk('Mondschrein','☾',`Sechs Symbole leuchten im Stein. Es fehlen noch ${6-completed()} Siegel.`);return;}talk('Mondschrein','☾','Alle sechs Siegel leuchten. Der Bann des Mondes kann endlich gebrochen werden.',[{label:'Fluch aufheben',fn:()=>{state.human=true;save();victory();}}]);}
-function victory(){setModal(`<div class="emblem">✦ ☾ ✦</div><h1 id="dialog-title"><span>Der Fluch ist gebrochen</span>Du bist wieder Mensch!</h1><p>Du hast Mondhain, den Flüsterwald, Silberhafen und Nebelgrat erkundet und ihre Bewohner unterstützt.</p><div class="win-stats"><span>✓ 6/6 Siegel</span><span>⏱ ${fmtTime()}</span></div><div class="buttons"><button class="primary" id="explore-human">Als Mensch weiter erkunden</button><button class="secondary" id="win-restart">Neues Abenteuer</button></div>`);wire('explore-human',closeAll);wire('win-restart',confirmReset);}
-const npcActions={market:openShop,cartographer:cartographer,garden:botanist,forge:smith,archive:library,ranger: ranger,lighthouse:keeper,lodge:hermit,inn:innkeeper,fish:fisher,hall:mayor};
+function victory(){setModal(`<div class="emblem">✦ ☾ ✦</div><h1 id="dialog-title"><span>Der Fluch ist gebrochen</span>Du bist wieder Mensch!</h1><p>Du hast Mondhain, den Flüsterwald, Silberhafen und Nebelgrat erkundet und ihre Bewohner unterstützt. Im östlichen Flüsterwald wartet nun ein geheimnisvoller Rabe auf dich.</p><div class="win-stats"><span>✓ 6/6 Siegel</span><span>⏱ ${fmtTime()}</span></div><div class="buttons"><button class="primary" id="explore-human">Als Mensch weiter erkunden</button><button class="secondary" id="win-restart">Neues Abenteuer</button></div>`);wire('explore-human',closeAll);wire('win-restart',confirmReset);}
+function dawnReady(){return completed()===6&&state.human;}
+function dawnObjective(){
+ if(state.dawn==='new')return dawnReady()?'Der Rabe wartet im östlichen Flüsterwald.':'Brich zuerst den Mondfluch (Kapitel I).';
+ if(state.dawn==='done')return 'Der Echotempel ist wieder im Gleichgewicht. Erkunde frei weiter.';
+ if(state.memories.length<2)return 'Hole die Erinnerungen: '+memorySites.filter(m=>!state.memories.includes(m.id)).map(m=>m.hint).join(' und ')+'.';
+ if(!state.gearBag.includes('compass'))return 'Silas im Dämmerhain: Nachtkompass (3 Glanzsplitter + 12 Münzen).';
+ if(state.beacons.length<3)return 'Ruinenmoor: Vertreibe die Wächter und entzünde die Lichter ('+state.beacons.length+'/3).';
+ if(!state.defeated.includes('echo-keeper'))return 'Betritt den Echotempel und vertreibe den Echowächter.';
+ if(state.echoRunes.length<3)return 'Entschlüssle das Echo der drei Lichter im Tempel.';
+ return 'Berühre das Echoherz im Echotempel.';
+}
+function raven(){
+ if(!dawnReady()){talk('Rabe','🐦‍⬛','Noch ist der Mondfluch nicht gebrochen. Wir werden uns wiedersehen.');return;}
+ if(state.dawn==='new'){
+  talk('Rabe','🐦‍⬛','Du hast deine menschliche Gestalt zurück. Doch die Schatten sind nicht verschwunden. Nenne mich Nox. Ich kann dir zeigen, wie du freiwillig in deine Fuchsgestalt wechselst.',[{label:'Ich komme mit.',fn:()=>{state.dawn='active';state.foxMode=true;state.health=state.hearts;state.coins+=6;save();talk('Nox','🐦‍⬛','Dein Lichtstoß vertreibt Schattenwesen (F oder Aktion). Suche zwei Erinnerungen in Nelas Bibliothek und im Gezeitenkeller. Dann besuche Silas im Dämmerhain.');}}]);
+ }else talk('Nox','🐦‍⬛',state.dawn==='done'?'Das Echo ist zurückgekehrt. Deine Gestalt gehört nun dir.':'Der Dämmerhain liegt östlich von hier. Folge dem Weg. Du kannst dein Licht nutzen, um Schatten zu vertreiben.',[{label:state.foxMode?'Mensch werden':'Fuchsgestalt annehmen',fn:()=>{state.foxMode=!state.foxMode;closeAll();save();}},{label:'Weiter',fn:closeAll}]);
+}
+function takeMemory(m){if(state.dawn!=='active'||state.memories.includes(m.id))return;state.memories.push(m.id);save();talk(m.id==='word'?'Nelas Buch':'Gezeitenkeller','✦',m.id==='word'?'Eine Erinnerung kehrt zurück: Vor langer Zeit behüteten Menschen und Waldwesen gemeinsam das Echoherz. Nox war dein Freund.':'Du erinnerst dich an eine Stimme im Wasser: Wurzeln, Wellen, Sterne. Diese Reihenfolge öffnet das Herz.');}
+function harvest(m){if(state.dawn==='new'||state.harvested.includes(m.id))return;state.harvested.push(m.id);state.shards++;save();toast('Glanzsplitter gefunden! ◆ '+state.shards);}
+function rest(){state.health=state.hearts;hurtDelay=0;save();toast('Du bist wieder bei Kräften.');}
+function nightwatch(){talk('Mara','☾',state.dawn==='done'?'Das Moor leuchtet wieder! Ruh dich aus, wann immer du möchtest.':'Die Schatten wagen sich nicht in die Nachtwacht. Hier kannst du kostenlos rasten. Bei Gefahr kehrst du hierher zurück.',[{label:'Rasten',fn:()=>{rest();closeAll();}},{label:'Weiter',fn:closeAll}]);}
+function compassShop(){setModal(`<h2 id="dialog-title">Silas’ Kompasswerkstatt</h2><p class="wallet">● ${state.coins} Münzen · ◆ ${state.shards} Glanzsplitter</p><p>Der Nachtkompass weist den Weg durchs Moor. Er benötigt zwei Erinnerungen, drei Glanzsplitter und zwölf Mondmünzen.</p><div class="shop-list"><div class="shop-row"><div><strong>Nachtkompass</strong><small>${state.memories.length}/2 Erinnerungen · ${state.shards}/3 Splitter</small></div><button id="craft-compass" class="secondary" ${state.gearBag.includes('compass')||state.memories.length!==2||state.shards<3||state.coins<12?'disabled':''}>${state.gearBag.includes('compass')?'✓ Gefertigt':'12 ●'}</button></div><div class="shop-row"><div><strong>Herzanhänger</strong><small>Ein zusätzliches Herz (dauerhaft)</small></div><button id="craft-heart" class="secondary" ${state.coins<14||state.gearBag.includes('heart-charm')?'disabled':''}>${state.gearBag.includes('heart-charm')?'✓ Besitzt du':'14 ●'}</button></div><div class="shop-row"><div><strong>Heiltrank</strong><small>Heilt 3 Herzen · H zum Trinken · ${state.elixirs} im Beutel</small></div><button id="buy-elixir" class="secondary" ${state.coins<4||state.elixirs>=99?'disabled':''}>4 ●</button></div></div><button id="compass-close" class="primary">Weitergehen</button>`);
+ wire('craft-compass',()=>{if(state.gearBag.includes('compass')||state.memories.length!==2||state.shards<3||state.coins<12)return;state.shards-=3;state.coins-=12;state.gearBag.push('compass');save();toast('Nachtkompass gefertigt! Der Moorweg ist offen.');compassShop();});
+ wire('craft-heart',()=>{if(state.coins<14||state.gearBag.includes('heart-charm'))return;state.coins-=14;state.gearBag.push('heart-charm');state.hearts=6;state.health=6;save();compassShop();});
+ wire('buy-elixir',()=>{if(state.coins<4||state.elixirs>=99)return;state.coins-=4;state.elixirs++;save();compassShop();});wire('compass-close',closeAll);
+}
+function drink(){if(screen!=='play')return;if(!state.elixirs){toast('Du hast keinen Heiltrank.');return;}if(state.health===state.hearts){toast('Du hast volle Lebensenergie.');return;}state.elixirs--;state.health=Math.min(state.hearts,state.health+3);save();toast('Heiltrank getrunken!');}
+function archivist(){talk('Iria','📜','Die drei Lichter schützen den Echotempel. Vertreibe ihre Wächter. Im Tempel erinnere dich: Wurzel, Welle, Stern.');}
+function lightBeacon(b){if(state.beacons.includes(b.id)){toast(b.name+' leuchtet.');return;}if(!state.defeated.includes(b.foe)){toast('Zuerst musst du den Wächter vertreiben.');return;}state.beacons.push(b.id);state.coins+=2;save();toast(b.name+' entzündet! '+state.beacons.length+'/3');}
+function echoRune(id){if(state.dawn==='done'){toast('Die Rune leuchtet.');return;}if(!state.defeated.includes('echo-keeper')){toast('Der Echowächter stört die Runen.');return;}if(state.echoRunes.length===3){toast('Alle Runen leuchten.');return;}if(id!==['root','wave','star'][state.echoRunes.length]){state.echoRunes=[];save();toast('Das Echo verstummt. Denke an Irias Hinweis.');return;}state.echoRunes.push(id);save();toast('Echo-Rune aktiviert · '+state.echoRunes.length+'/3');}
+function echoHeart(){if(state.dawn==='done'){talk('Echoherz','✦','Du hast deine eigene Gestalt gefunden. Mondhain und der Dämmerhain bleiben verbunden.');return;}if(!state.defeated.includes('echo-keeper')||state.echoRunes.length<3){toast('Erst müssen der Wächter und die drei Echo-Runen zur Ruhe kommen.');return;}talk('Echoherz','✦','Nox, ich erinnere mich. Ich war nicht nur ein Mensch, sondern ein Hüter beider Welten. Die Fuchsgestalt ist kein Fluch mehr.',[{label:'Das Echo bewahren',fn:()=>{state.dawn='done';state.coins+=20;rest();save();setModal('<div class="emblem">✦ ☾ ✦</div><h1 id="dialog-title"><span>Kapitel II beendet</span>Hüter der zwei Welten</h1><p>Du hast den Dämmerhain und das Ruinenmoor gerettet. Wähle deine Gestalt bei Nox. Die Welt bleibt offen.</p><button id="dawn-end" class="primary">Weiter erkunden</button>');wire('dawn-end',closeAll);}}]);}
+const combatants=new Map();let attackDelay=0,hurtDelay=0,flashTime=0;
+function livingFoes(){return foes.filter(f=>f.scene===state.scene&&state.dawn==='active'&&!state.defeated.includes(f.id)).map(f=>{if(!combatants.has(f.id))combatants.set(f.id,{...f,...P(f.x,f.y),home:P(f.x,f.y),maxHp:f.hp,phase:(f.x+f.y)/4});return combatants.get(f.id);});}
+function attack(){if(screen!=='play'||state.dawn!=='active'||attackDelay>0)return;const enemy=livingFoes().filter(f=>Math.hypot(f.x-state.x,f.y-state.y)<=34).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];if(!enemy){toast('Geh näher an ein Schattenwesen.');return;}attackDelay=.38;flashTime=.20;enemy.hp--;if(enemy.hp<=0){state.defeated.push(enemy.id);state.coins+=enemy.coins;save();toast(enemy.name+' erlöst! +'+enemy.coins+' Mondmünzen');}else{const dx=enemy.x-state.x,dy=enemy.y-state.y,n=Math.hypot(dx,dy)||1;const x=enemy.x+dx/n*10,y=enemy.y+dy/n*10;if(!collision(x,y)){enemy.x=x;enemy.y=y;}}}
+function npcTick(dt){for(const n of maps[state.scene].npcs){if(!n.patrol)continue;const p=n.patrol,v=p.origin+Math.sin(elapsed*.18)*p.span,dx=p.axis==='x'?v-n.x:0,dy=p.axis==='y'?v-n.y:0;const len=Math.hypot(dx,dy);if(len<.02)continue;const step=Math.min(len,.85*dt),nx=n.x+dx/len*step,ny=n.y+dy/len*step;const tile=maps[state.scene].tiles[Math.floor(ny)]?.[Math.floor(nx)];const pt=P(nx,ny);if(!blocked.has(tile)&&Math.hypot(pt.x-state.x,pt.y-state.y)>16){n.x=nx;n.y=ny;}}}
+function combatTick(dt){
+ attackDelay=Math.max(0,attackDelay-dt);hurtDelay=Math.max(0,hurtDelay-dt);flashTime=Math.max(0,flashTime-dt);
+ for(const f of livingFoes()){
+  const dx=state.x-f.x,dy=state.y-f.y,d=Math.hypot(dx,dy);let vx,vy;
+  if(d<95&&Math.hypot(f.home.x-f.x,f.home.y-f.y)<105){vx=dx;vy=dy;}else{const x=f.home.x+Math.sin(elapsed*.8+f.phase)*23,y=f.home.y+Math.cos(elapsed*.7+f.phase)*15;vx=x-f.x;vy=y-f.y;}
+  const n=Math.hypot(vx,vy)||1,speed=f.id==='echo-keeper'?36:25;
+  if(n>2){let x=f.x+vx/n*speed*dt,y=f.y+vy/n*speed*dt;if(!collision(x,f.y))f.x=x;if(!collision(f.x,y))f.y=y;}
+  if(d<13&&hurtDelay===0){state.health--;hurtDelay=1.15;toast('Ein Schatten berührt dich!');if(state.health<=0){state.scene='dusk';Object.assign(state,P(14,15));state.health=state.hearts;combatants.clear();clearMovement();save();talk('Mara','☾','Du bist in der Nachtwacht in Sicherheit. Atme durch. Deine Münzen, Gegenstände und Fortschritte bleiben erhalten.');return;}save();}
+ }
+}
+const npcActions={watch:nightwatch,compass:compassShop,marsharchive:archivist,market:openShop,cartographer:cartographer,garden:botanist,forge:smith,archive:library,ranger: ranger,lighthouse:keeper,lodge:hermit,inn:innkeeper,fish:fisher,hall:mayor};
 function collect(i){if(state[i.quest]==='done'||state.collected.includes(i.id))return;state.collected.push(i.id);save();toast(questInfo[i.quest].kind+' · '+count(i.quest)+'/'+questInfo[i.quest].total);}
 function highestQuest(){if(state.human&&completed()===6)return null;for(const q of questKeys)if(state[q]!=='done')return q;return null;}
-function objective(){if(completed()===6)return state.starHeart?(state.human?'Das Sternenherz ist gerettet!':'Zum Mondschrein in Nebelgrat.'):state.echo==='done'?'Öffne die Sternwarte in Nebelgrat.':questDescription('echo');const q=highestQuest(),a=questInfo[q];if(q==='light'&&!state.gearBag.includes('pass'))return 'Kaufe den Hafenpass bei Jori in Mondhain.';if(q==='stone'&&!state.gearBag.includes('torch')&&state.stone!=='done')return 'Kaufe die Kristalllaterne bei Jori in Mondhain.';if(state[q]==='new')return 'Besuche '+a.npc+' · '+a.place;if(a.total){const n=count(q);return n===a.total?(q==='light'?'Aktiviere das Leuchtfeuer.':'Kehre zu '+a.npc+' zurück.'):a.kind+' sammeln ('+n+'/'+a.total+').';}return a.goal;}
+function objective(){if(state.dawn!=='new'||dawnReady())return dawnObjective();if(completed()===6)return state.starHeart?(state.human?'Das Sternenherz ist gerettet!':'Zum Mondschrein in Nebelgrat.'):state.echo==='done'?'Öffne die Sternwarte in Nebelgrat.':questDescription('echo');const q=highestQuest(),a=questInfo[q];if(q==='light'&&!state.gearBag.includes('pass'))return 'Kaufe den Hafenpass bei Jori in Mondhain.';if(q==='stone'&&!state.gearBag.includes('torch')&&state.stone!=='done')return 'Kaufe die Kristalllaterne bei Jori in Mondhain.';if(state[q]==='new')return 'Besuche '+a.npc+' · '+a.place;if(a.total){const n=count(q);return n===a.total?(q==='light'?'Aktiviere das Leuchtfeuer.':'Kehre zu '+a.npc+' zurück.'):a.kind+' sammeln ('+n+'/'+a.total+').';}return a.goal;}
 const rng=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 const makeMap=(id,w,h,base,theme)=>({id,w,h,theme,tiles:Array.from({length:h},()=>Array(w).fill(base)),houses:[],decor:[],interactibles:[],npcs:[]});
 const maps={};
@@ -138,7 +215,25 @@ function margin(m){fill(m,0,0,m.w,2,'tree');fill(m,0,m.h-2,m.w,2,'tree');fill(m,
 function houseDoor(h){return P(h.x+Math.floor(h.w/2),h.y+h.h);}
 function scatter(m,seed,odds,kind,avoid=[]){const rr=rng(seed);for(let y=3;y<m.h-2;y++)for(let x=3;x<m.w-2;x++){if(m.tiles[y][x]!=='grass'||rr()>odds)continue;if(avoid.some(p=>Math.max(Math.abs(x-p[0]),Math.abs(y-p[1]))<3))continue;if(houses.some(h=>h.area===m.id&&x>=h.x-2&&x<h.x+h.w+2&&y>=h.y-2&&y<h.y+h.h+3))continue;put(m,x,y,kind);}}
 function layoutOutdoor(id){const m=makeMap(id,CW,CH,'grass',regions[id].theme);margin(m);m.houses=houses.filter(h=>h.area===id);
- if(id==='village'){
+ if(id==='dusk'||id==='marsh'){
+  if(id==='dusk'){
+   fill(m,4,3,4,9,'tree');fill(m,24,3,7,9,'tree');fill(m,31,20,7,10,'water');fill(m,32,19,5,12,'shallow');fill(m,47,3,4,6,'tree');fill(m,5,24,5,7,'tree');fill(m,19,32,6,9,'tree');fill(m,55,26,6,6,'water');
+   scatter(m,173,.16,'tree',[[3,17],[17,22],[23,26],[45,23],[51,23],[54,34],[12,36],[7,32],[54,12],[51,38],[30,42],[14,15]]);
+   road(m,0,17,56,17,3);road(m,14,13,14,39,3);road(m,41,14,41,26,3);road(m,14,26,53,26,3);road(m,53,17,53,40,3);road(m,14,39,53,39,3);road(m,30,39,30,45,3);road(m,17,17,17,26,2);road(m,23,26,23,30,3);road(m,45,23,45,26,3);road(m,7,17,7,32,3);road(m,51,26,51,38,3);road(m,54,12,54,17,3);road(m,12,36,14,36,3);
+   m.npcs.push({x:31,y:17,name:'Lio',color:'blue',patrol:{axis:'x',origin:31,span:4},fn:()=>talk('Lio','🍄',state.dawn==='done'?'Endlich kann ich wieder nachts wandern!':'Die Glanzsplitter wachsen an den leuchtenden Felsen. Silas kann daraus einen Nachtkompass fertigen.')});
+   m.interactibles.push({x:14,y:19,kind:'rest',label:'An der Lichtquelle rasten',fn:rest});m.decor.push({x:14,y:19,kind:'altar'});
+  }else{
+   // Moor islands with navigable raised causeways, not just another meadow.
+   fill(m,2,2,60,42,'water');
+   for(const [x,y,w,h] of [[6,6,14,13],[25,3,11,11],[43,5,17,13],[7,21,15,15],[24,22,14,17],[44,19,15,20]])fill(m,x,y,w,h,'grass');
+   road(m,30,0,30,27,3,'dock');road(m,14,15,30,15,3,'dock');road(m,30,15,52,15,3,'dock');road(m,14,15,14,35,3,'dock');road(m,14,27,50,27,3,'dock');road(m,50,15,50,38,3,'dock');road(m,31,27,31,37,3,'dock');road(m,31,36,54,36,3,'dock');
+   for(const [x,y] of [[8,18],[19,19],[27,8],[42,8],[57,17],[18,33],[36,30],[46,35],[58,34]])put(m,x,y,'rock');
+   m.npcs.push({x:29,y:9,name:'Eli',color:'purple',patrol:{axis:'y',origin:9,span:3},fn:()=>talk('Eli','☼',state.beacons.length===3?'Alle drei Lichter brennen. Der Tempel ist offen!':'Bleib auf den Bohlenwegen. Die drei Wächter halten die Lichter im Moor gefangen.')});
+   for(const b of beaconSites){m.interactibles.push({x:b.x,y:b.y,kind:'beacon',label:b.name+' entzünden',fn:()=>lightBeacon(b),beacon:b.id});m.decor.push({x:b.x,y:b.y,kind:'altar'});}
+   m.interactibles.push({x:30,y:7,kind:'rest',label:'An der Lichtquelle rasten',fn:rest});
+  }
+  for(const a of [...shardSites,...foes].filter(x=>x.scene===id))put(m,a.x,a.y,'grass');
+ }else if(id==='village'){
   fill(m,3,23,9,8,'water');fill(m,4,22,7,10,'water');fill(m,4,22,7,1,'shallow');fill(m,4,31,7,1,'shallow');
   road(m,3,17,47,17,3);road(m,24,3,24,33,3);fill(m,20,14,9,7,'stonepath');
   road(m,8,10,8,17,3);road(m,20,10,20,16,3);road(m,33,10,33,17,3);road(m,17,17,17,29,3);road(m,17,29,39,29,3);road(m,39,17,39,28,3);road(m,24,27,34,27,3);
@@ -168,7 +263,7 @@ function layoutOutdoor(id){const m=makeMap(id,CW,CH,'grass',regions[id].theme);m
   m.npcs.push({x:19,y:18,name:'Ari',color:'purple',fn:()=>talk('Ari','⛰️','Orin kennt das Runenrätsel. Die Kristallhöhle liegt im Nordosten, der Mondschrein im Südosten.')});
  }
  // Connected expansions outside the original 48 × 34 footprint.
- if(id==='village'){
+ if(id==='dusk'||id==='marsh'){}else if(id==='village'){
   fill(m,45,4,4,8,'tree');fill(m,56,21,5,7,'garden');fill(m,4,35,8,6,'garden');fill(m,32,36,7,5,'water');fill(m,57,34,4,5,'tree');
   road(m,46,17,63,17,3);road(m,52,15,52,24,3);road(m,24,32,24,45,3);road(m,24,39,46,39,3);road(m,46,38,46,39,3);road(m,24,40,18,40,3);road(m,46,39,56,39,3);road(m,53,24,53,39,3);
   m.npcs.push({x:47,y:19,name:'Sven',color:'blue',fn:()=>talk('Sven','🪙','Jori verkauft Reiseausrüstung im Handelshaus nördlich von hier. Truhen findest du auf der Obstwiese und am südlichen Teich.')});
@@ -176,6 +271,8 @@ function layoutOutdoor(id){const m=makeMap(id,CW,CH,'grass',regions[id].theme);m
   fill(m,47,3,7,4,'tree');fill(m,57,5,5,12,'tree');fill(m,47,20,5,10,'tree');fill(m,59,25,3,12,'tree');fill(m,32,35,9,5,'water');fill(m,5,35,5,7,'tree');fill(m,15,35,4,5,'tree');
   road(m,40,8,53,8,3);road(m,53,8,53,37,3);road(m,53,29,55,29,3);road(m,37,27,53,27,3);road(m,24,32,24,45,3);road(m,13,32,13,40,3);road(m,13,40,24,40,3);road(m,24,41,53,41,3);road(m,53,36,53,41,3);
   scatter(m,229,.04,'tree',[[53,10],[54,29],[55,36],[13,39]]);
+  road(m,53,17,63,17,3);fill(m,54,13,4,4,'grass');
+  m.npcs.push({x:56,y:15,name:'Nox',color:'blue',raven:true,fn:raven});
  }else if(id==='harbor'){
   fill(m,49,26,15,20,'water');fill(m,0,34,49,12,'water');fill(m,48,24,16,2,'sand');fill(m,51,25,3,13,'dock');fill(m,47,38,11,3,'dock');
   road(m,46,17,63,17,3);road(m,55,14,55,23,3);road(m,55,23,51,23,3);road(m,44,17,44,11,3);road(m,51,23,51,25,3);fill(m,57,3,5,4,'garden');
@@ -191,10 +288,17 @@ function layoutOutdoor(id){const m=makeMap(id,CW,CH,'grass',regions[id].theme);m
  for(const l of links[id]){if(l.x<=2)fill(m,0,l.y-1,4,3,'path');else if(l.x>=m.w-3)fill(m,m.w-4,l.y-1,4,3,'path');else if(l.y<=2)fill(m,l.x-1,0,3,4,'path');else fill(m,l.x-1,m.h-4,3,4,'path');}
  return m;
 }
-function makeInterior(h){const cave=h.id==='cave',ruin=h.id==='ruin',special=['tidecellar','observatory'].includes(h.id),dimensions={garden:[24,18],forge:[28,20],archive:[30,22],inn:[28,24],hall:[30,22],ranger:[22,18],fish:[24,20],lighthouse:[26,24],warehouse:[30,22],lodge:[24,18],market:[28,20],cartographer:[28,20],tidecellar:[26,22],observatory:[34,24]},[w,hh]=cave?[36,24]:ruin?[26,20]:dimensions[h.id],m=makeMap(h.id,w,hh,cave||h.id==='tidecellar'?'cavefloor':ruin||h.id==='observatory'?'stonepath':'wood',cave||h.id==='tidecellar'?'cave':ruin||h.id==='observatory'?'ruin':'room');
+function makeInterior(h){const cave=h.id==='cave',ruin=['ruin','marsharchive','echotemple'].includes(h.id),special=['tidecellar','observatory'].includes(h.id),dimensions={garden:[24,18],forge:[28,20],archive:[30,22],inn:[28,24],hall:[30,22],ranger:[22,18],fish:[24,20],lighthouse:[26,24],warehouse:[30,22],lodge:[24,18],market:[28,20],cartographer:[28,20],tidecellar:[26,22],observatory:[34,24],watch:[26,20],compass:[30,22],marsharchive:[30,22],echotemple:[38,26]},[w,hh]=cave?[36,24]:h.id==='ruin'?[26,20]:dimensions[h.id],m=makeMap(h.id,w,hh,cave||h.id==='tidecellar'?'cavefloor':ruin||h.id==='observatory'?'stonepath':'wood',cave||h.id==='tidecellar'?'cave':ruin||h.id==='observatory'?'ruin':'room');
  fill(m,0,0,m.w,2,'wall');fill(m,0,m.h-1,m.w,1,'wall');fill(m,0,0,1,m.h,'wall');fill(m,m.w-1,0,1,m.h,'wall');
  if(cave){fill(m,3,3,3,2,'crystal');fill(m,30,3,3,2,'crystal');fill(m,2,15,5,3,'cliff');fill(m,29,15,5,3,'crystal');fill(m,12,8,4,3,'cliff');fill(m,21,8,4,3,'cliff');for(let i=0;i<runeData.length;i++)m.interactibles.push({...runeData[i],kind:'rune',index:i,label:runeData[i].name+'-Rune berühren',fn:()=>activateRune(i)});m.decor.push({x:18,y:3,kind:'altar'});}
- else if(ruin){fill(m,4,4,1,3,'pillar');fill(m,21,4,1,3,'pillar');fill(m,4,13,1,3,'pillar');fill(m,21,13,1,3,'pillar');fill(m,10,5,6,2,'garden');m.decor.push({x:13,y:4,kind:'altar'});m.interactibles.push({x:13,y:9,kind:'book',label:'Alte Inschrift lesen',fn:()=>talk('Eichenruine','📜','Diese Eiche schützte einst die sechs Siegel des Mondes. Nur Hilfsbereitschaft lässt ihre Lichter wieder erwachen.')});}
+ else if(h.id==='echotemple'){
+  fill(m,4,4,3,7,'pillar');fill(m,30,4,3,7,'pillar');fill(m,4,15,6,3,'crystal');fill(m,28,15,6,3,'crystal');fill(m,12,12,3,2,'water');fill(m,23,12,3,2,'water');m.decor.push({x:19,y:3,kind:'altar'});
+  for(const [id,x,y,symbol] of [['root',10,10,'✿'],['wave',27,10,'≈'],['star',19,17,'✦']])m.interactibles.push({kind:'echo-rune',id,x,y,symbol,label:({root:'Wurzel',wave:'Welle',star:'Stern'})[id]+'-Echo berühren',fn:()=>echoRune(id)});
+  m.interactibles.push({x:19,y:4,kind:'echo-heart',label:'Echoherz berühren',fn:echoHeart});
+ }else if(h.id==='marsharchive'){
+  for(const [x,y,w] of [[3,4,7],[20,4,6],[3,12,7],[20,12,6]]){fill(m,x,y,w,2,'furniture');m.decor.push({x,y,w,kind:'shelf'});}
+  m.npcs.push({x:15,y:8,name:'Iria',color:'mint',fn:archivist});
+ }else if(ruin){fill(m,4,4,1,3,'pillar');fill(m,21,4,1,3,'pillar');fill(m,4,13,1,3,'pillar');fill(m,21,13,1,3,'pillar');fill(m,10,5,6,2,'garden');m.decor.push({x:13,y:4,kind:'altar'});m.interactibles.push({x:13,y:9,kind:'book',label:'Alte Inschrift lesen',fn:()=>talk('Eichenruine','📜','Diese Eiche schützte einst die sechs Siegel des Mondes. Nur Hilfsbereitschaft lässt ihre Lichter wieder erwachen.')});}
  else{
   const fixtures={
    garden:[[3,3,'pots',5],[3,7,'pots',5],[16,3,'pots',5],[16,7,'pots',5],[3,12,'table',4]],
@@ -210,6 +314,8 @@ function makeInterior(h){const cave=h.id==='cave',ruin=h.id==='ruin',special=['t
    market:[[3,3,'shelf',6],[19,3,'shelf',6],[3,10,'crates',5],[19,10,'crates',5],[10,5,'table',7]],
    cartographer:[[3,3,'shelf',5],[20,3,'shelf',5],[3,10,'table',5],[19,10,'maptable',5]],
    tidecellar:[[3,3,'crates',5],[3,13,'crates',5],[20,3,'crates',3],[11,10,'altar',3]],
+   watch:[[3,3,'bed',5],[18,3,'bed',5],[3,12,'hearth',5],[18,12,'table',5]],
+   compass:[[3,3,'shelf',6],[21,3,'crates',5],[3,11,'anvil',5],[20,11,'machine',6]],
    observatory:[[4,4,'pillar',2],[28,4,'pillar',2],[4,15,'pillar',2],[28,10,'pillar',2],[15,3,'altar',3],[24,3,'maptable',5]]
   }[h.id]||[];
   if(!special&&h.id!=='warehouse')fill(m,Math.floor(w/2)-3,hh-7,6,3,'rug');
@@ -221,6 +327,7 @@ function makeInterior(h){const cave=h.id==='cave',ruin=h.id==='ruin',special=['t
   if(h.npc){const nx=Math.floor(w/2),ny=h.id==='market'?8:h.id==='hall'?8:7;put(m,nx,ny,'wood');m.npcs.push({x:nx,y:ny,name:h.npc,color:h.color,fn:npcActions[h.id],quest:h.quest});}
  }
  for(const i of items.filter(i=>i.scene===h.id))put(m,i.x,i.y,cave||special?'cavefloor':ruin?'stonepath':'wood');
+ for(const msite of memorySites.filter(i=>i.scene===h.id))put(m,msite.x,msite.y,'wood');
  for(const t of treasures.filter(t=>t.scene===h.id))put(m,t.x,t.y,cave||special?'cavefloor':ruin?'stonepath':'wood');
  put(m,Math.floor(m.w/2),m.h-2,'path');
  return m;
@@ -229,7 +336,7 @@ for(const id of Object.keys(regions))maps[id]=layoutOutdoor(id);
 for(const h of houses)maps[h.id]=makeInterior(h);
 function enter(h){const reason=doorReason(h);if(reason){toast(reason);return;}state.scene=h.id;const m=maps[h.id];Object.assign(state,P(Math.floor(m.w/2),m.h-3));state.dir='up';save();toast(h.name);}
 function exit(){const h=houseBy[state.scene];state.scene=h.area;Object.assign(state,P(h.x+Math.floor(h.w/2),h.y+h.h+1));state.dir='down';save();toast(regions[h.area].name);}
-function doorReason(h){if(h.id==='cave'&&!state.gearBag.includes('torch')&&state.stone!=='done')return 'Die Höhle ist dunkel. Kaufe eine Kristalllaterne bei Jori.';if(h.id==='observatory'&&(state.echo!=='done'||completed()!==6))return 'Die Sternwarte benötigt den Sternenschlüssel von Rhea und alle sechs Siegel.';return null;}
+function doorReason(h){if(h.id==='cave'&&!state.gearBag.includes('torch')&&state.stone!=='done')return 'Die Höhle ist dunkel. Kaufe eine Kristalllaterne bei Jori.';if(h.id==='echotemple'&&state.beacons.length!==3)return 'Entzünde die drei Lichter im Ruinenmoor.';if(h.id==='observatory'&&(state.echo!=='done'||completed()!==6))return 'Die Sternwarte benötigt den Sternenschlüssel von Rhea und alle sechs Siegel.';return null;}
 let lastGateNotice=0;
 function travel(l){const reason=gateReason(l);if(reason){if(Date.now()-lastGateNotice>1500){toast(reason);lastGateNotice=Date.now();}return false;}state.scene=l.to;Object.assign(state,P(l.tx,l.ty));if(!state.visited.includes(l.to))state.visited.push(l.to);save();toast(regions[l.to].name);return true;}
 function interactions(){const m=maps[state.scene],a=[];
@@ -239,11 +346,14 @@ function interactions(){const m=maps[state.scene],a=[];
  if(links[m.id])for(const l of links[m.id])a.push({...P(l.x,l.y),r:25,label:'Nach '+regions[l.to].name,kind:'gate',fn:()=>travel(l),to:l.to});
  else a.push({...P(Math.floor(m.w/2),m.h-2),r:23,label:houseBy[m.id].roof==='stone'?'Verlassen':'Haus verlassen',kind:'exit',fn:exit});
  for(const i of items)if(i.scene===m.id&&!state.collected.includes(i.id)&&state[i.quest]!=='done')a.push({...P(i.x,i.y),r:20,label:({flower:'Mondblume pflücken',wisp:'Waldlicht fangen',lens:'Linse aufheben',amber:'Bernstein aufheben',relic:'Sternsplitter aufnehmen'})[i.kind],kind:i.kind,fn:()=>collect(i)});
+ if(state.dawn==='active')for(const v of memorySites)if(v.scene===m.id&&!state.memories.includes(v.id))a.push({...P(v.x,v.y),r:20,label:v.label+' aufnehmen',kind:'memory',fn:()=>takeMemory(v)});
+ if(state.dawn!=='new')for(const v of shardSites)if(v.scene===m.id&&!state.harvested.includes(v.id))a.push({...P(v.x,v.y),r:20,label:'Glanzsplitter sammeln',kind:'shard',fn:()=>harvest(v)});
+ for(const f of livingFoes())a.push({x:f.x,y:f.y,r:34,label:'Lichtstoß: '+f.name,kind:'enemy',fn:attack});
  for(const t of treasures)if(t.scene===m.id&&!state.opened.includes(t.id))a.push({...P(t.x,t.y),r:20,label:'Schatztruhe öffnen',kind:'chest',fn:()=>openChest(t)});
  return a;
 }
 function nearest(){let found=null,d=Infinity;for(const it of interactions()){const dist=Math.hypot(state.x-it.x,state.y-it.y);if(dist<it.r&&dist<d){found=it;d=dist;}}return found;}
-function interact(){if(screen==='dialogue'){const btn=$('choices').querySelectorAll('button');if(btn.length===1)btn[0].click();return;}if(screen!=='play')return;target=nearest();if(target){clearMovement();target.fn();save();}else toast('Gehe zu einer Tür, Person oder Aufgabe.');}
+function interact(){if(screen==='dialogue'){const btn=$('choices').querySelectorAll('button');if(btn.length===1)btn[0].click();return;}if(screen!=='play')return;target=nearest();if(target){if(target.kind!=='enemy')clearMovement();target.fn();save();}else toast('Gehe zu einer Tür, Person oder Aufgabe.');}
 const blocked=new Set(['tree','water','shallow','cliff','rock','building','hedge','fence','fountain','wall','furniture','pillar','crystal']);
 function collision(x,y){const m=maps[state.scene],r=4;if(x<5||x>m.w*T-5||y<5||y>m.h*T-5)return true;for(const [dx,dy] of [[-r,-r],[r,-r],[-r,r],[r,r]])if(blocked.has(m.tiles[Math.floor((y+dy)/T)]?.[Math.floor((x+dx)/T)]))return true;for(const n of m.npcs){const p=P(n.x,n.y);if(Math.hypot(x-p.x,y-p.y)<9)return true;}for(const v of m.interactibles){if(v.kind==='shrine'||v.kind==='rune'){const p=P(v.x,v.y);if(Math.hypot(x-p.x,y-p.y)<7)return true;}}return false;}
 function move(dt){const active=new Set([...keys,...held.values()]);let dx=Number(active.has('right'))-Number(active.has('left')),dy=Number(active.has('down'))-Number(active.has('up'));if(!dx&&!dy)return false;if(dx)state.dir=dx>0?'right':'left';else state.dir=dy>0?'down':'up';const oldX=state.x,oldY=state.y,n=Math.hypot(dx,dy),speed=state.gearBag.includes('boots')?110:88;dx=dx/n*speed*dt;dy=dy/n*speed*dt;if(!collision(state.x+dx,state.y))state.x+=dx;if(!collision(state.x,state.y+dy))state.y+=dy;stepClock+=dt;
@@ -251,7 +361,7 @@ function move(dt){const active=new Set([...keys,...held.values()]);let dx=Number
  const m=maps[state.scene];if(dy<0){for(const h of m.houses){const p=houseDoor(h);if(Math.abs(state.x-p.x)<7&&state.y<=p.y+3&&oldY>p.y+3){const reason=doorReason(h);if(reason){state.x=oldX;state.y=oldY;if(Date.now()-lastGateNotice>1500){toast(reason);lastGateNotice=Date.now();}}else enter(h);return true;}}}if(dy>0&&!regions[state.scene]){const p=P(Math.floor(m.w/2),m.h-2);if(Math.abs(state.x-p.x)<8&&state.y>=p.y&&oldY<p.y){exit();return true;}}
  return true;}
 const arrowMap={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',a:'left',s:'down',d:'right',W:'up',A:'left',S:'down',D:'right'};
-window.addEventListener('keydown',e=>{const dir=arrowMap[e.key];if(dir){e.preventDefault();if(screen==='play')keys.add(dir);return;}if(['e','E',' '].includes(e.key)&&(screen==='play'||screen==='dialogue')){e.preventDefault();if(!e.repeat)interact();}if(e.key==='Escape'){e.preventDefault();if(screen==='play')pauseMenu();else if(screen!=='menu')closeAll();}if(e.key.toLowerCase()==='q')showJournal();if(e.key.toLowerCase()==='m')showMap();});
+window.addEventListener('keydown',e=>{const dir=arrowMap[e.key];if(dir){e.preventDefault();if(screen==='play')keys.add(dir);return;}if(['e','E',' '].includes(e.key)&&(screen==='play'||screen==='dialogue')){e.preventDefault();if(!e.repeat)interact();}if(e.key==='Escape'){e.preventDefault();if(screen==='play')pauseMenu();else if(screen!=='menu')closeAll();}if(e.key.toLowerCase()==='q')showJournal();if(e.key.toLowerCase()==='m')showMap();if(e.key.toLowerCase()==='f'&&!e.repeat)attack();if(e.key.toLowerCase()==='h'&&!e.repeat)drink();});
 window.addEventListener('keyup',e=>{const dir=arrowMap[e.key];if(dir)keys.delete(dir);});window.addEventListener('blur',()=>{clearMovement();save();});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearMovement();save();}});
 // Bildschirmtasten: Jede gehaltene Richtung gehört zu einem Zeiger (held: pointerId → Richtung).
 // Mobile Browser liefern das Loslassen nicht immer am Knopf ab - etwa wenn eine Systemgeste (Wischen
@@ -267,10 +377,12 @@ for(const b of dirButtons){const dir=b.dataset.dir;b.addEventListener('pointerdo
 b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});b.addEventListener('selectstart',e=>e.preventDefault());b.addEventListener('contextmenu',e=>e.preventDefault());b.addEventListener('click',e=>e.preventDefault());}
 window.addEventListener('pointerup',e=>releasePointer(e.pointerId));window.addEventListener('pointercancel',e=>releasePointer(e.pointerId));
 for(const type of ['touchend','touchcancel'])document.addEventListener(type,e=>{if(!e.touches||e.touches.length===0)releaseAllPointers();},{passive:true});
-$('action').addEventListener('click',interact);$('journal').addEventListener('click',showJournal);$('map').addEventListener('click',showMap);$('pause').addEventListener('click',pauseMenu);
-function updateHUD(){$('coin-count').textContent=String(state.coins);for(const q of questKeys)$('seal-'+q).classList.toggle('earned',state[q]==='done');$('seal-count').textContent=completed()+'/6';$('place').textContent=regions[state.scene]?.name||houseBy[state.scene].name;$('objective-text').textContent=objective();target=screen==='play'?nearest():null;$('prompt').hidden=!target;$('prompt').querySelector('span').textContent=target?.label||'Interagieren';$('action').classList.toggle('ready',!!target);$('action-label').textContent=target?.label||'In der Nähe von Türen & Personen';}
+$('action').addEventListener('click',interact);$('heal').addEventListener('click',drink);$('cast').addEventListener('click',attack);$('journal').addEventListener('click',showJournal);$('map').addEventListener('click',showMap);$('pause').addEventListener('click',pauseMenu);
+function updateHUD(){$('vitals').hidden=state.dawn==='new';$('hearts').textContent='♥'.repeat(state.health)+'♡'.repeat(state.hearts-state.health);$('heal').textContent='✚ '+state.elixirs;$('heal').disabled=!state.elixirs||state.health===state.hearts;$('cast').disabled=state.dawn!=='active'||screen!=='play'||attackDelay>0||!livingFoes().some(f=>Math.hypot(f.x-state.x,f.y-state.y)<=34);$('coin-count').textContent=String(state.coins);for(const q of questKeys)$('seal-'+q).classList.toggle('earned',state[q]==='done');$('seal-count').textContent=completed()+'/6';$('place').textContent=regions[state.scene]?.name||houseBy[state.scene].name;$('objective-text').textContent=objective();target=screen==='play'?nearest():null;$('prompt').hidden=!target;$('prompt').querySelector('span').textContent=target?.label||'Interagieren';$('action').classList.toggle('ready',!!target);$('action-label').textContent=target?.label||'In der Nähe von Türen & Personen';}
 // Original pixel tiles, modular building art and sprites. Nothing is sampled from another game.
 const palettes={
+ dusk:{g:['#2d4d57','#304f5a','#2e4a55','#314f57'],low:'#1f3946',hi:'#65878b',path:'#948977',edge:'#6e655f',pathhi:'#b8a892',tree:['#162d42','#28475a','#3e6370','#739891'],water:['#203a57','#304f6a','#77adad'],stone:'#7b898a'},
+ marsh:{g:['#5b7567','#60796a','#536f64','#637d6d'],low:'#40584e',hi:'#94ad85',path:'#9b9778',edge:'#716f58',pathhi:'#bcb695',tree:['#2e4646','#45685b','#688a65','#9db58a'],water:['#263e4d','#375b60','#78a9a0'],stone:'#84988b'},
  meadow:{g:['#62965b','#63975c','#60945a','#64985e'],low:'#457d4b',hi:'#84b765',path:'#cca76e',edge:'#ad8758',pathhi:'#dfc18d',tree:['#203f3a','#386d48','#559455','#83bd68'],water:['#376b7a','#4c8f99','#7ab7b7'],stone:'#8c9877'},
  forest:{g:['#356a50','#376c51','#34684e','#386d52'],low:'#285343',hi:'#559865',path:'#a59f68',edge:'#6e8055',pathhi:'#bfbb7d',tree:['#173c35','#285c43','#3b8054','#70a76a'],water:['#2d536d','#427d8c','#83beb6'],stone:'#789182'},
  coast:{g:['#90bd82','#92bf84','#8fbb82','#93c085'],low:'#72a273',hi:'#bfd38e',path:'#dabd8f',edge:'#ad9b73',pathhi:'#ead5aa',tree:['#315549','#477e5c','#6ba36a','#a7ca83'],water:['#285d7d','#367f9c','#7dc0d2'],stone:'#91a99e'},
@@ -404,7 +516,7 @@ const foxFront=[
 function sprite(c,rows,pal,x,y,flip=false){for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++){const p=pal[rows[j][i]];if(p)rect(c,x+(flip?rows[j].length-1-i:i),y+j,1,1,p);}}
 function fox(c,x,y,walking,t){x=Math.round(x);y=Math.round(y);const bob=walking?Math.floor(t*13)%2:0,back=state.dir==='up',flip=state.dir==='left';
  rect(c,x-9,y+1,18,3,'#183b3766');rect(c,x-7,y+4,14,1,'#183b3744');
- if(state.human){person(c,x,y,'mint','',walking,t,back);return;}
+ if(state.human&&!state.foxMode){person(c,x,y,'mint','',walking,t,back);return;}
  // Tail is a stepped teal/mint shape. Feet and ears shift by a pixel as Kavi walks.
  const tailX=flip?x+7:x-15;rect(c,tailX,y-13+bob,4,3,foxPalette.o);rect(c,tailX,y-15+bob,3,4,foxPalette.m);rect(c,tailX+1,y-12+bob,7,5,foxPalette.d);rect(c,tailX+3,y-8+bob,8,3,foxPalette.o);rect(c,tailX+4,y-11+bob,6,3,foxPalette.b);
  if(back){const pal={...foxPalette,e:foxPalette.b,h:foxPalette.b,c:foxPalette.d,w:foxPalette.b};sprite(c,foxFront,pal,x-9,y-20+bob,flip);}else sprite(c,foxFront,foxPalette,x-9,y-20+bob,flip);
@@ -418,6 +530,12 @@ function itemArt(c,i,t){const p=P(i.x,i.y),x=p.x,y=p.y,phase=Math.floor(t*3+i.x)
  else if(i.kind==='relic'){rect(c,x-2,y-9,5,12,'#91d5d3');rect(c,x-5,y-6,11,5,'#b4ebd0');rect(c,x-2,y-6,5,5,'#fff0ae');}
  else{rect(c,x-4,y-3,9,5,'#a2743c');rect(c,x-2,y-6,5,7,'#e5b05c');rect(c,x-1,y-6,2,3,'#ffdea0');}
  if(phase)rect(c,x+5,y-11,2,2,'#f9f2ba');}
+function ravenArt(c,x,y,t){
+ const b=Math.floor(t*2)%2;rect(c,x-7,y+3,14,2,'#192b3666');rect(c,x-7,y-9+b,12,10,'#202e43');rect(c,x-4,y-15+b,10,9,'#35465c');rect(c,x-2,y-17+b,6,3,'#a4a9b5');rect(c,x+4,y-11+b,6,3,'#aeaa8e');rect(c,x+1,y-12+b,2,2,'#f3bf67');rect(c,x-7,y-6+b,8,7,'#465b73');rect(c,x-10,y-4+b,5,4,'#243849');rect(c,x-2,y+2,2,3,'#bba987');rect(c,x+3,y+2,2,3,'#bba987');
+}
+function foeArt(c,f,t){
+ const x=Math.round(f.x),y=Math.round(f.y),b=Math.floor(t*5+f.phase)%2;rect(c,x-7,y+3,14,3,'#18252d88');rect(c,x-7,y-6-b,15,9,'#25314e');rect(c,x-5,y-11-b,11,15,'#655580');rect(c,x-3,y-14-b,7,9,'#8879a5');rect(c,x-4,y-7-b,2,2,'#f7d8af');rect(c,x+3,y-7-b,2,2,'#f7d8af');rect(c,x-7,y-17-b,14,2,'#233447');rect(c,x-7,y-17-b,Math.round(14*f.hp/f.maxHp),2,'#eeaa94');if(f.id==='echo-keeper'){rect(c,x-9,y-12-b,3,6,'#a1a1c6');rect(c,x+7,y-12-b,3,6,'#a1a1c6');}
+}
 function marker(c,x,y,symbol,col='#f4dd8a'){x=Math.round(x);y=Math.round(y);rect(c,x-5,y-5,11,11,'#20383b');rect(c,x-4,y-6,9,1,col);rect(c,x-6,y-4,1,9,col);rect(c,x+6,y-4,1,9,col);rect(c,x-4,y+6,9,1,col);pxText(c,symbol,x,y-4,col,8);}
 // Querformat am Handy (gleiche Bedingung wie im Stylesheet): Die Spielwelt füllt die Fläche zwischen
 // Steuerkreuz und Aktionstaste. Der Bildausschnitt übernimmt deren Seitenverhältnis, damit kein Rand bleibt.
@@ -432,13 +550,16 @@ function draw(t,walking){const m=maps[state.scene],bg=backgrounds[m.id];cam.x=Ma
  for(const t of treasures.filter(t=>t.scene===m.id)){const p=P(t.x,t.y),opened=state.opened.includes(t.id);rect(ctx,p.x-7,p.y-6,14,10,'#573e35');rect(ctx,p.x-6,p.y-5,12,8,opened?'#695347':'#aa7546');rect(ctx,p.x-7,p.y-6,14,3,opened?'#5e4d44':'#e0ad63');rect(ctx,p.x-1,p.y-4,3,4,opened?'#765b42':'#f8d77d');}
  for(const l of links[m.id]||[]){const p=P(l.x,l.y);if(gateReason(l)){rect(ctx,p.x-12,p.y-5,24,3,'#7a4e42');rect(ctx,p.x-11,p.y-9,3,12,'#d09a68');rect(ctx,p.x+8,p.y-9,3,12,'#d09a68');marker(ctx,p.x,p.y-16,'×','#f3ab8d');}else marker(ctx,p.x,p.y-16,l.dir==='left'?'◀':l.dir==='right'?'▶':l.dir==='up'?'▲':'▼','#bde3b2');}
  for(const h of m.houses){const p=houseDoor(h);if(doorReason(h)){marker(ctx,p.x,p.y-1,'×','#f4ac91');continue;}if(h.quest)marker(ctx,p.x,p.y-1,state[h.quest]==='done'?'✓':state[h.quest]==='new'?'!':'·',state[h.quest]==='done'?'#ace8bd':'#f6d78e');else marker(ctx,p.x,p.y-1,'·','#c2dbcd');}
- for(const v of m.interactibles){const p=P(v.x,v.y);if(v.kind==='rune'&&(state.runes.includes(v.index)||state.stone==='done'))marker(ctx,p.x,p.y-18,'✦','#a5f3d9');if(v.kind==='shrine'&&completed()===6)marker(ctx,p.x,p.y-37,'✦','#fceda8');if(v.kind==='action')marker(ctx,p.x,p.y-1,'!','#f9d788');}
- const entities=m.npcs.map(n=>({...P(n.x,n.y),n}));entities.push({x:state.x,y:state.y,player:true});entities.sort((a,b)=>a.y-b.y);
- for(const e of entities){if(e.player)fox(ctx,e.x,e.y,walking,t);else{person(ctx,e.x,e.y,e.n.color,e.n.name);if(e.n.quest&&state[e.n.quest]!=='done')marker(ctx,e.x+11,e.y-16,state[e.n.quest]==='new'?'!':'?','#f2d394');}}
+ for(const v of memorySites)if(state.dawn==='active'&&v.scene===m.id&&!state.memories.includes(v.id)){const p=P(v.x,v.y);marker(ctx,p.x,p.y-4,'✧','#b6f0dc');}
+ for(const v of shardSites)if(state.dawn!=='new'&&v.scene===m.id&&!state.harvested.includes(v.id)){const p=P(v.x,v.y);rect(ctx,p.x-4,p.y-7,9,10,'#314e65');rect(ctx,p.x-2,p.y-9,5,9,'#a9fff1');rect(ctx,p.x-1,p.y-8,2,5,'#fffada');}
+ for(const v of m.interactibles){const p=P(v.x,v.y);if(v.kind==='beacon'){marker(ctx,p.x,p.y-15,'✦',state.beacons.includes(v.beacon)?'#d5ffe2':'#aa9cba');}if(v.kind==='echo-rune'){marker(ctx,p.x,p.y-4,v.symbol,state.echoRunes.includes(v.id)?'#b1ffd6':'#b0a7c3');}if(v.kind==='echo-heart')marker(ctx,p.x,p.y-8,'♥','#ddf8c3');if(v.kind==='rest')marker(ctx,p.x,p.y-10,'+', '#b3f1cd');if(v.kind==='rune'&&(state.runes.includes(v.index)||state.stone==='done'))marker(ctx,p.x,p.y-18,'✦','#a5f3d9');if(v.kind==='shrine'&&completed()===6)marker(ctx,p.x,p.y-37,'✦','#fceda8');if(v.kind==='action')marker(ctx,p.x,p.y-1,'!','#f9d788');}
+ const entities=m.npcs.map(n=>({...P(n.x,n.y),n}));entities.push(...livingFoes().map(f=>({x:f.x,y:f.y,foe:f})));entities.push({x:state.x,y:state.y,player:true});entities.sort((a,b)=>a.y-b.y);
+ for(const e of entities){if(e.player){if(hurtDelay<=0||Math.floor(t*12)%2===0)fox(ctx,e.x,e.y,walking,t);if(flashTime>0){for(let i=0;i<8;i++){const a=i*Math.PI/4,r=12+(1-flashTime/.2)*22;rect(ctx,e.x+Math.cos(a)*r-2,e.y-5+Math.sin(a)*r-2,4,4,'#b9fff0');}}}else if(e.foe)foeArt(ctx,e.foe,t);else{if(e.n.raven)ravenArt(ctx,e.x,e.y,t);else person(ctx,e.x,e.y,e.n.color,e.n.name,!!e.n.patrol,t);if(e.n.quest&&state[e.n.quest]!=='done')marker(ctx,e.x+11,e.y-16,state[e.n.quest]==='new'?'!':'?','#f2d394');}}
  if(target){rect(ctx,target.x-3,target.y+4,7,1,'#f5e8a7');rect(ctx,target.x-4,target.y+3,1,2,'#f5e8a7');rect(ctx,target.x+4,target.y+3,1,2,'#f5e8a7');}
+ if(m.id==='dusk'||m.id==='marsh'){for(let i=0;i<25;i++){const x=(i*173+Math.floor(t*7)+17)%(m.w*T),y=(i*73+Math.floor(6*Math.sin(t+i))+31+m.h*T)%(m.h*T);if(Math.floor(t*2+i)%4!==0)rect(ctx,x,y,1+(i%2),1,'#c7e9ae88');}}
  ctx.restore();
 }
-function tick(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;let walking=false;if(screen==='play'){state.seconds+=dt;walking=move(dt);saveClock+=dt;if(saveClock>3){save();saveClock=0;}}updateHUD();draw(elapsed,walking);requestAnimationFrame(tick);}
+function tick(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;let walking=false;if(screen==='play'){state.seconds+=dt;walking=move(dt);npcTick(dt);combatTick(dt);saveClock+=dt;if(saveClock>3){save();saveClock=0;}}updateHUD();draw(elapsed,walking);requestAnimationFrame(tick);}
 if(collision(state.x,state.y)){state.scene='village';Object.assign(state,P(25,13));}
 startMenu();updateHUD();requestAnimationFrame(tick);
 })();
