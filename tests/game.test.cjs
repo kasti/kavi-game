@@ -5,11 +5,11 @@ function get(id){if(!elems.has(id))elems.set(id,elem());return elems.get(id)}
 const pad=Object.fromEntries(['up','left','right','down'].map(d=>{const b=elem();b.dataset.dir=d;b.setPointerCapture=()=>{};return [d,b]}));
 const docOn={},winOn={};const on=reg=>(k,f)=>{(reg[k]??=[]).push(f)};const fire=(reg,k,e)=>(reg[k]||[]).forEach(f=>f(e));
 const sandbox={document:{getElementById:get,createElement:elem,querySelectorAll:q=>q==='[data-dir]'?Object.values(pad):[],addEventListener:on(docOn)},window:{innerWidth:1000,addEventListener:on(winOn)},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},console};
-const src=fs.readFileSync('dist/game.js','utf8').replace(/\}\)\(\);\s*$/,'globalThis.hooks={getState:()=>state,keys,held,move,interact,nearest,interactions,collision,closeAll,completed,save,load,draw,resize,updateHUD,maps,houses,links,items,P,treasures,goods,gateReason,doorReason,showMap,showJournal};})();');
+const src=fs.readFileSync('dist/game.js','utf8').replace(/\}\)\(\);\s*$/,'globalThis.hooks={getState:()=>state,keys,held,move,interact,nearest,interactions,collision,closeAll,completed,save,load,draw,resize,updateHUD,maps,houses,links,items,P,treasures,goods,gateReason,doorReason,showMap,showJournal,combatTick,attack,livingFoes,drink,rest,foes,shardSites,memorySites};})();');
 vm.runInNewContext(src,sandbox);const h=sandbox.hooks,s=h.getState();
 function choice(label){let b=get('choices').children.find(e=>e.textContent===label);assert.ok(b,label);b.onclick();}
 function click(id){const b=get(id);assert.equal(typeof b.click,'function');b.click();}
-function reach(label,auto=false,blocked=false){const start=[s.x,s.y],queue=[start],seen=new Set();let hit=null;for(let i=0;i<queue.length;i++){let [x,y]=queue[i];const k=x+','+y;if(seen.has(k)||h.collision(x,y))continue;seen.add(k);s.x=x;s.y=y;const n=h.nearest();if(n?.label===label&&(!auto||Math.hypot(n.x-x,n.y-y)<7)){hit=[x,y];break}for(const [dx,dy] of [[8,0],[-8,0],[0,8],[0,-8]])queue.push([x+dx,y+dy]);}assert.ok(hit,'Reachable '+label+' from '+s.scene+' at '+start);if(auto){const l=h.links[s.scene].find(l=>'Nach '+({village:'Mondhain',forest:'Flüsterwald',harbor:'Silberhafen',mountain:'Nebelgrat'})[l.to]===label);const before=s.scene;h.keys.add(l.dir);for(let i=0;i<5&&s.scene===before;i++)h.move(.025);h.keys.clear();assert.equal(s.scene,blocked?before:l.to,'automatic gate: '+label);}else h.interact();h.updateHUD();h.draw(1,false);console.log('PASS',label,'→',s.scene);assert.ok(!h.collision(s.x,s.y),'not blocked after '+label);}
+function reach(label,auto=false,blocked=false){const start=[s.x,s.y],queue=[start],seen=new Set();let hit=null;for(let i=0;i<queue.length;i++){let [x,y]=queue[i];const k=x+','+y;if(seen.has(k)||h.collision(x,y))continue;seen.add(k);s.x=x;s.y=y;const n=h.nearest();if(n?.label===label&&(!auto||Math.hypot(n.x-x,n.y-y)<7)){hit=[x,y];break}for(const [dx,dy] of [[8,0],[-8,0],[0,8],[0,-8]])queue.push([x+dx,y+dy]);}assert.ok(hit,'Reachable '+label+' from '+s.scene+' at '+start);if(auto){const l=h.links[s.scene].find(l=>'Nach '+({village:'Mondhain',forest:'Flüsterwald',harbor:'Silberhafen',mountain:'Nebelgrat',dusk:'Dämmerhain',marsh:'Ruinenmoor'})[l.to]===label);const before=s.scene;h.keys.add(l.dir);for(let i=0;i<5&&s.scene===before;i++)h.move(.025);h.keys.clear();assert.equal(s.scene,blocked?before:l.to,'automatic gate: '+label);}else h.interact();h.updateHUD();h.draw(1,false);console.log('PASS',label,'→',s.scene);assert.ok(!h.collision(s.x,s.y),'not blocked after '+label);}
 h.closeAll();h.keys.add('up');let y=s.y;h.move(.05);assert.ok(s.y<y);h.keys.clear();Object.assign(s,h.P(25,13));
 h.showMap();click('map-close');h.showJournal();click('journal-close');
 reach('Nach Flüsterwald',true,true);assert.equal(s.scene,'village');reach('Nach Silberhafen',true,true);assert.equal(s.scene,'village');
@@ -33,8 +33,8 @@ reach('Leuchtturm betreten');reach('Leuchtfeuer bedienen');click('lamp-check');a
 reach('Nach Nebelgrat',true);reach('Berghütte betreten');reach('Mit Orin sprechen');choice('Ich helfe dir!');reach('Haus verlassen');reach('Kristallhöhle betreten');reach('Stern-Rune berühren');assert.equal(s.runes.length,0);reach('Mond-Rune berühren');reach('Kristall-Rune berühren');reach('Stern-Rune berühren');assert.equal(s.stone,'done');choice('Weiter');reach('Verlassen');
 assert.equal(h.completed(),6);reach('Mondschrein');choice('Weiter');assert.equal(s.human,false);reach('Sternwarte betreten');assert.equal(s.scene,'mountain');reach('Sternsplitter aufnehmen');reach('Nach Flüsterwald',true);reach('Nach Mondhain',true);reach('Kartenhaus betreten');reach('Mit Rhea sprechen');assert.equal(s.echo,'done');choice('Weiter');reach('Haus verlassen');reach('Nach Flüsterwald',true);reach('Nach Nebelgrat',true);reach('Sternwarte betreten');reach('Sternkarte einsetzen');click('star-wave');assert.equal(s.starHeart,false);click('star-answer');assert.equal(s.starHeart,true);choice('Weiter');reach('Haus verlassen');reach('Mondschrein');choice('Fluch aufheben');assert.ok(s.human);click('explore-human');h.save();assert.equal(h.load().human,true);sandbox.window.innerWidth=390;h.resize();h.draw(2,false);
 reach('Nach Flüsterwald',true);reach('Nach Nebelgrat',true);reach('Nach Silberhafen',true);reach('Nach Mondhain',true);
-storage.set('kavi-mondhain-v1',JSON.stringify({version:1,herb:'done',gear:'active',wisdom:'new',flowers:[0,1,2],wheels:[2,0,1],human:false,seconds:20}));const migrated=h.load();assert.equal(migrated.herb,'done');assert.equal(migrated.collected.length,3);assert.equal(migrated.gear,'active');assert.equal(migrated.version,3);console.log('PASS 6 seals, Sternenherz, 16 interiors, automatic gates, shop, 4 regions and V1 migration');
-storage.set('kavi-mondhain-v1',JSON.stringify({version:2,scene:'mountain',x:10,y:10,herb:'done',gear:'done',wisdom:'done',forest:'done',light:'done',stone:'done',human:true,seconds:100}));const v2=h.load();assert.equal(v2.human,true);assert.equal(v2.coins,24);assert.equal(v2.echo,'new');assert.equal(v2.scene,'village');assert.equal(v2.version,3);
+storage.set('kavi-mondhain-v1',JSON.stringify({version:1,herb:'done',gear:'active',wisdom:'new',flowers:[0,1,2],wheels:[2,0,1],human:false,seconds:20}));const migrated=h.load();assert.equal(migrated.herb,'done');assert.equal(migrated.collected.length,3);assert.equal(migrated.gear,'active');assert.equal(migrated.version,4);console.log('PASS 6 seals, Sternenherz, 16 interiors, automatic gates, shop, 4 regions and V1 migration');
+storage.set('kavi-mondhain-v1',JSON.stringify({version:2,scene:'mountain',x:10,y:10,herb:'done',gear:'done',wisdom:'done',forest:'done',light:'done',stone:'done',human:true,seconds:100}));const v2=h.load();assert.equal(v2.human,true);assert.equal(v2.coins,24);assert.equal(v2.echo,'new');assert.equal(v2.scene,'village');assert.equal(v2.version,4);
 // Bildschirmtasten: eine gehaltene Richtung darf nie hängen bleiben, auch wenn das Loslassen den Knopf nicht erreicht.
 const down=(d,id,isPrimary=true)=>pad[d].pointerdown({pointerId:id,isPrimary,preventDefault(){}});
 const dirs=()=>[...h.held.values()].sort().join(','),lit=()=>Object.keys(pad).filter(d=>pad[d].classList.contains('active')).sort().join(',');
@@ -57,7 +57,7 @@ sandbox.window.matchMedia=()=>({matches:false});sandbox.window.innerWidth=390;h.
 assert.ok(css.includes('@media (orientation:landscape) and (max-height:520px)')&&fs.readFileSync('dist/game.js','utf8').includes("'(orientation:landscape) and (max-height:520px)'"),'Stylesheet und Spiel nutzen dieselbe Querformat-Bedingung');
 console.log('PASS landscape camera and unchanged portrait/desktop sizes');
 
-// All sixteen chests must be reachable and one-time purchases/treasure cannot be duplicated.
+// All twenty-four chests must be reachable and one-time purchases/treasure cannot be duplicated.
 const beforeScan={...s},allChests=h.treasures;
 for(const t of allChests){const m=h.maps[t.scene];s.scene=t.scene;Object.assign(s,h.P(Math.floor(m.w/2),m.h-3));if(h.collision(s.x,s.y)){let found=false;for(let y=2;y<m.h-2&&!found;y++)for(let x=2;x<m.w-2;x++){const p=h.P(x,y);if(!h.collision(p.x,p.y)){Object.assign(s,p);found=true;break;}}}
  const p=h.P(t.x,t.y),q=[[s.x,s.y]],seen=new Set();let hit=false;
@@ -67,4 +67,33 @@ for(const t of allChests){const m=h.maps[t.scene];s.scene=t.scene;Object.assign(
 Object.assign(s,beforeScan);
 s.scene='village';const house=h.houses.find(x=>x.id==='garden');Object.assign(s,h.P(house.x+Math.floor(house.w/2),house.y+house.h+1));h.keys.add('up');for(let i=0;i<30&&s.scene==='village';i++)h.move(.025);h.keys.clear();assert.equal(s.scene,'garden','walk through doorway');
 Object.assign(s,h.P(Math.floor(h.maps.garden.w/2),h.maps.garden.h-3));h.keys.add('down');for(let i=0;i<30&&s.scene==='garden';i++)h.move(.025);h.keys.clear();assert.equal(s.scene,'village','walk through exit');
-console.log('PASS all 16 treasure locations reachable; enter/exit buildings by walking');
+console.log('PASS all 24 treasure locations reachable; enter/exit buildings by walking');
+
+// Chapter II is a continuation, not a reset. A legacy completed V3 save keeps its accomplishments.
+storage.set('kavi-mondhain-v1',JSON.stringify({version:3,scene:'village',...h.P(25,13),human:true,starHeart:true,herb:'done',gear:'done',wisdom:'done',forest:'done',light:'done',stone:'done',coins:37,gearBag:['pass','torch'],opened:['v1'],collected:['f0'],visited:['village','forest']}));
+const v3=h.load();assert.equal(v3.version,4);assert.equal(v3.human,true);assert.equal(v3.starHeart,true);assert.equal(v3.coins,37);assert.equal(v3.dawn,'new');assert.equal(v3.health,5);assert.deepEqual([...v3.opened],['v1']);
+Object.assign(s,v3);h.closeAll();
+reach('Nach Flüsterwald',true);reach('Nach Dämmerhain',true,true);reach('Mit Nox sprechen');choice('Ich komme mit.');choice('Weiter');assert.equal(s.dawn,'active');assert.equal(s.foxMode,true);assert.equal(s.human,true);
+reach('Nach Dämmerhain',true);reach('Nach Ruinenmoor',true,true);
+reach('Kompasswerkstatt betreten');reach('Mit Silas sprechen');click('craft-compass');assert.ok(!s.gearBag.includes('compass'));click('compass-close');reach('Haus verlassen');
+reach('Glanzsplitter sammeln');reach('Glanzsplitter sammeln');reach('Glanzsplitter sammeln');assert.equal(s.shards,3);
+reach('Nach Flüsterwald',true);reach('Nach Mondhain',true);reach('Bibliothek betreten');reach('Nelas Erinnerungswort aufnehmen');choice('Weiter');reach('Haus verlassen');
+reach('Nach Silberhafen',true);reach('Gezeitenkeller betreten');reach('Gezeiten-Erinnerung aufnehmen');choice('Weiter');reach('Verlassen');assert.equal(s.memories.length,2);
+reach('Nach Mondhain',true);reach('Nach Flüsterwald',true);reach('Nach Dämmerhain',true);
+reach('Kompasswerkstatt betreten');reach('Mit Silas sprechen');let coinsBefore=s.coins;click('craft-compass');assert.equal(s.shards,0);assert.ok(s.gearBag.includes('compass'));assert.equal(s.coins,coinsBefore-12);
+click('craft-compass');assert.equal(s.coins,coinsBefore-12);click('craft-heart');assert.equal(s.hearts,6);assert.ok(s.gearBag.includes('heart-charm'));click('buy-elixir');assert.equal(s.elixirs,1);click('compass-close');
+s.health=3;h.drink();assert.equal(s.health,6);assert.equal(s.elixirs,0);reach('Haus verlassen');
+function defeat(name,id,hp){for(let i=0;i<hp;i++){h.combatTick(.4);reach('Lichtstoß: '+name);}assert.ok(s.defeated.includes(id),id+' defeated');}
+defeat('Schattenlicht','d-wisp',2);
+// Deliberate death does not erase quest inventory or money; respawn point is walkable.
+s.health=1;const enemy=h.livingFoes().find(f=>f.id==='d-creep');s.x=enemy.x;s.y=enemy.y;h.combatTick(2);assert.equal(s.scene,'dusk');assert.equal(s.health,s.hearts);assert.equal(s.memories.length,2);assert.ok(s.gearBag.includes('compass'));assert.ok(!h.collision(s.x,s.y));choice('Weiter');
+defeat('Nebelwesen','d-creep',2);
+reach('Nach Ruinenmoor',true);reach('Echotempel betreten');assert.equal(s.scene,'marsh');reach('Wurzellicht entzünden');assert.equal(s.beacons.length,0);
+defeat('Wächter der Wurzeln','m-west',3);reach('Wurzellicht entzünden');defeat('Wächter der Wellen','m-south',3);reach('Wellenlicht entzünden');
+defeat('Wächter der Sterne','m-east',3);reach('Sternlicht entzünden');assert.equal(s.beacons.length,3);
+reach('Versunkenes Archiv betreten');reach('Mit Iria sprechen');choice('Weiter');reach('Verlassen');
+reach('Echotempel betreten');assert.equal(s.scene,'echotemple');defeat('Echowächter','echo-keeper',5);
+reach('Welle-Echo berühren');assert.equal(s.echoRunes.length,0);reach('Wurzel-Echo berühren');reach('Welle-Echo berühren');reach('Stern-Echo berühren');assert.equal(s.echoRunes.length,3);
+reach('Echoherz berühren');choice('Das Echo bewahren');assert.equal(s.dawn,'done');click('dawn-end');h.save();const v4=h.load();assert.equal(v4.dawn,'done');assert.equal(v4.human,true);assert.equal(v4.foxMode,true);assert.equal(v4.defeated.length,6);assert.equal(v4.beacons.length,3);assert.equal(v4.hearts,6);
+reach('Verlassen');reach('Nach Dämmerhain',true);reach('Nach Flüsterwald',true);reach('Mit Nox sprechen');choice('Mensch werden');assert.equal(s.foxMode,false);reach('Mit Nox sprechen');choice('Fuchsgestalt annehmen');assert.equal(s.foxMode,true);
+console.log('PASS Chapter II: V3 migration, six regions, gated travel, cross-region memories, crafting, health and potion, combat, safe respawn, three beacons, final puzzle, save and shape choice');
