@@ -1,6 +1,11 @@
 # Kavi – Der Fluch von Mondhain
 
-Eigenständiges, browserbasiertes Pixel-Abenteuer. Version 3.0: vier Regionen mit jeweils 64 × 46 Kacheln (80 % mehr Außenfläche), 16 individuell eingerichtete Innenräume, sechs Siegel, zwei Nebenaufgaben und das neue Sternenherz-Kapitel. Originale Figuren und Spielwelt; keine Datenbank, keine KI-API und keine externen Laufzeitressourcen.
+Eigenständiges, browserbasiertes Pixel-Rollenspiel. **Version 4.0 – Der Ruf der Dämmerung:** sechs Regionen à 64 × 46 Kacheln, 20 individuell eingerichtete Innenräume, zwei zusammenhängende Kapitel. Originale Figuren und Spielwelt; keine Datenbank, keine KI-API und keine externen Laufzeitressourcen.
+
+## Kapitel II – Der Ruf der Dämmerung
+Nach Kapitel I (Mondfluch aufheben) wartet Nox im östlichen Flüsterwald. Bestehende Spielstände bleiben einschließlich menschlicher Gestalt, Münzen, Siegeln und Inventar erhalten. Lerne den Lichtstoß und die freiwillige Verwandlung. Zwei Erinnerungen aus bekannten Gebieten und Glanzsplitter aus dem neuen Dämmerhain führen zur Kompasswerkstatt. Der Nachtkompass öffnet das Ruinenmoor mit drei Wächtern, Leuchtaltären und dem Echotempel. Heiltränke, ein zusätzliches Herz und kostenlose Rastplätze helfen unterwegs. Ein Scheitern kostet weder Geld noch Fortschritt. Der Rabe ermöglicht den freiwilligen Gestaltwechsel auch nach dem Ende.
+
+**Steuerung:** F für Lichtstoß (auch eigene Touch-Taste), H für Heiltrank, E für Interaktion; die alten Übergänge und Spielstände bleiben kompatibel.
 
 ## Lokal spielen
 ```bash
@@ -13,7 +18,7 @@ Danach http://localhost:8080 öffnen. Tastatur (WASD/Pfeiltasten, E für Gesprä
 node --check dist/game.js
 node tests/game.test.cjs
 ```
-Der Logiktest prüft erreichbare Wege/Orte, Dialoge, Rätsel, sechs Siegel, das Sternenherz, Nebenaufgaben, direkte Karten- und Türübergänge, Sperren, Käufe, alle 16 Schatztruhen, das Spielende, V1/V2-Speichermigration, Touch- und Querformatsteuerung. Bereits beendete Spielstände behalten menschliche Gestalt und Siegel, starten in Mondhain mit 4 Mondmünzen pro bereits abgeschlossenem Siegel und können das neue Kapitel spielen. Browser- und Docker-Integrationstests ersetzen diese Prüfungen nicht.
+Der Logiktest prüft erreichbare Wege/Orte, Dialoge, Rätsel, sechs Siegel, das Sternenherz, Nebenaufgaben, direkte Karten- und Türübergänge, Sperren, Käufe, alle 24 Schatztruhen, das Spielende, V1/V2/V3-Speichermigration, Touch- und Querformatsteuerung. Bereits beendete Spielstände behalten menschliche Gestalt und Siegel, starten in Mondhain mit 4 Mondmünzen pro bereits abgeschlossenem Siegel und können das neue Kapitel spielen. Der zweite End-to-End-Logiktest spielt Kapitel II durch: Sperren, Erinnerungen, Handwerk, Angriffe, Heilung, Respawn ohne Verlust, Wächter, Endrätsel und Gestaltwechsel. Browser- und Docker-Integrationstests ersetzen diese Prüfungen nicht.
 
 ## Hosting
 
