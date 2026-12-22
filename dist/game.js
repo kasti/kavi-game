@@ -712,6 +712,7 @@ function present(bg){fitView();const S=view.scale,w=cam.w,h=cam.h;let done=false
 }
 function tick(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;let walking=false;if(screen==='play'){state.seconds+=dt;walking=move(dt);npcTick(dt);combatTick(dt);saveClock+=dt;if(saveClock>3){save();saveClock=0;}}updateHUD();draw(elapsed,walking);requestAnimationFrame(tick);}
 if(collision(state.x,state.y)){state.scene='village';Object.assign(state,P(25,13));}
+window.KaviGfx={scale2x};
 startMenu();updateHUD();requestAnimationFrame(tick);
 })();
 

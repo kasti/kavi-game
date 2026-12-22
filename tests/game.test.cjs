@@ -120,3 +120,18 @@ assert.equal(out(grid([[A,A],[A,A]]),2,2),'1'.repeat(16),'einfarbige Fläche ble
 assert.equal(out(grid([[A,B],[A,B]]),2,2),'1122112211221122','gerade Kante bleibt scharf');
 const diag=out(grid([[A,B,B],[A,A,B],[A,A,A]]),3,3);assert.notEqual(diag,[[A,A,B,B,B,B],[A,A,B,B,B,B],[A,A,A,A,B,B],[A,A,A,A,B,B],[A,A,A,A,A,A],[A,A,A,A,A,A]].flat().join(''),'Treppenstufe an schräger Kante wird abgerundet');
 assert.equal(diag.length,36);h.draw(4,false);console.log('PASS smoother graphics: scale2x keeps flats and straight edges, rounds diagonals');}
+
+// Vorspann: Musik und Texte sind Daten und ohne Browser prüfbar; ohne Vorspann-Element bleibt das Skript still.
+{const box={console,performance:{now:()=>0}};box.window=box;vm.runInNewContext(fs.readFileSync('dist/intro.js','utf8'),box);const I=box.KaviIntro;
+assert.ok(Math.abs(I.hz('A4')-440)<1e-9&&Math.abs(I.hz('C5')-523.2511)<1e-3&&Math.abs(I.hz('G#3')-207.6523)<1e-3,'Notennamen ergeben die richtigen Frequenzen');
+assert.throws(()=>I.hz('H4'),'unbekannte Note fällt auf');
+for(const[name,bars]of[['Geschichte',I.STORY_BARS],['Titel',I.TITLE_BARS]])bars.forEach((b,i)=>assert.equal(I.seq('lead',1,0,b.mel,1).beats,4,name+': Takt '+(i+1)+' hat vier Schläge'));
+for(const[name,ev,len]of[['Logo',I.logoSong(),I.LOGO_LEN],['Geschichte',I.storySong(),I.STORY_LEN],['Titel',I.titleSong(true),I.TITLE_LEN]]){assert.ok(ev.length>5,name+' hat Töne');
+ for(const e of ev){assert.ok(Number.isFinite(e.t)&&e.t>=0&&e.t<len,name+': Ton beginnt im Abschnitt');assert.ok(e.d>0&&e.g>0&&e.g<=1&&Number.isFinite(e.f),name+': Dauer, Lautstärke und Tonhöhe gültig');}}
+assert.ok(I.titleSong(true).some(e=>e.v==='crash')&&!I.titleSong(false).some(e=>e.v==='crash'),'Beckenschlag nur beim ersten Titeldurchlauf');
+for(const line of I.STORY_LINES){for(const ch of line)assert.ok(I.GLYPH[ch],'Zeichen in der Pixelschrift vorhanden: '+ch);for(const max of[31,48,62]){const rows=I.wrap(line,max);assert.equal(rows.join(' '),line);assert.ok(rows.every(r=>r.length<=max),'Umbruch hält die Zeilenbreite');}}
+for(const ch of 'KAAI PRÄSENTIERT KAVI DER FLUCH VON MONDHAIN TIPPEN ZUM STARTEN SPIELEN MIT TON')assert.ok(I.GLYPH[ch]&&I.GLYPH[ch].length===7&&I.GLYPH[ch].every(r=>r.length===5),'Glyphe 5×7: '+ch);
+assert.notDeepEqual(I.GLYPH.D,I.GLYPH.O,'D und O bleiben unterscheidbar');
+const html=fs.readFileSync('dist/index.html','utf8');assert.ok(/id="intro"[^>]*hidden/.test(html)&&html.indexOf('game.js')<html.indexOf('intro.js'),'Vorspann ist ohne Skript unsichtbar und lädt nach dem Spiel');
+assert.ok(fs.readFileSync('dist/game.js','utf8').includes('window.KaviGfx={scale2x}'),'Spiel stellt die Glättung für den Vorspann bereit');
+console.log('PASS intro: song data, bar lengths, pixel font coverage, line wrap, hidden fallback');}
