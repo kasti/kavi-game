@@ -15,6 +15,7 @@ fi
 ssh "$server" 'test -f /opt/kavi/deploy.env' || { echo "Proxy-Konfiguration fehlt. Bitte beim Erststart angeben." >&2; exit 1; }
 release="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 node --check dist/game.js
+node --check dist/intro.js
 node tests/game.test.cjs
 echo "Release nach $server:/opt/kavi/releases/$release übertragen …"
 ssh "$server" "umask 022; mkdir -p /opt/kavi/releases/$release"
