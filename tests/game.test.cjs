@@ -135,3 +135,13 @@ assert.notDeepEqual(I.GLYPH.D,I.GLYPH.O,'D und O bleiben unterscheidbar');
 const html=fs.readFileSync('dist/index.html','utf8');assert.ok(/id="intro"[^>]*hidden/.test(html)&&html.indexOf('game.js')<html.indexOf('intro.js'),'Vorspann ist ohne Skript unsichtbar und lädt nach dem Spiel');
 assert.ok(fs.readFileSync('dist/game.js','utf8').includes('window.KaviGfx={scale2x}'),'Spiel stellt die Glättung für den Vorspann bereit');
 console.log('PASS intro: song data, bar lengths, pixel font coverage, line wrap, hidden fallback');}
+
+// Spielmusik: je Stimmung einer Region acht Takte zu vier Schlägen, leise, ohne Browser prüfbar.
+{const box={console,performance:{now:()=>0}};box.window=box;vm.runInNewContext(fs.readFileSync('dist/intro.js','utf8'),box);vm.runInNewContext(fs.readFileSync('dist/music.js','utf8'),box);const M=box.KaviMusic,I=box.KaviIntro;
+const themes=[...fs.readFileSync('dist/game.js','utf8').matchAll(/theme:'([a-z]+)'/g)].map(m=>m[1]);assert.ok(themes.length>=6);
+for(const th of new Set(themes)){const t=M.TUNES[th];assert.ok(t,'Melodie für Stimmung '+th);assert.equal(t.mel.length,M.BARS);assert.equal(t.bass.length,M.BARS);
+ t.mel.forEach((m,i)=>{assert.equal(I.seq('mel',1,0,m,1).beats,4,th+': Takt '+(i+1)+' hat vier Schläge');for(const e of M.bar(th,i)){assert.ok(e.t>=0&&e.t+e.d<=M.barLen(th)+1e-9,th+': Ton bleibt im Takt');assert.ok(e.g>0&&e.g<=.06,th+': leise');assert.ok(e.f>60&&e.f<1300,th+': weder Brummen noch Pfeifen');}});
+ assert.ok(t.mel.filter(m=>m.includes('R')).length>=2,th+': Melodie hat Pausen');}
+M.setMuted(true);assert.equal(M.isMuted(),true);M.set('meadow');M.set('gibt-es-nicht');M.setMuted(false);assert.equal(M.isMuted(),false);
+assert.ok(/music\.js/.test(fs.readFileSync('dist/index.html','utf8')));
+console.log('PASS game music: one quiet tune per region theme, bar lengths, rests, mute switch');}

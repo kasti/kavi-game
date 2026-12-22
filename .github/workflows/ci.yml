@@ -15,6 +15,7 @@ jobs:
           node-version: '24'
       - run: node --check dist/game.js
       - run: node --check dist/intro.js
+      - run: node --check dist/music.js
       - run: node tests/game.test.cjs
       - run: bash -n deploy/update.sh deploy/install-release.sh deploy/enable-autoupdate.sh deploy/autoupdate.sh
       - run: KAVI_PROXY_NETWORK=ci-proxy docker compose config --quiet

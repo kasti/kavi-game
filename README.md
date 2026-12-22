@@ -21,12 +21,13 @@ python3 -m http.server 8080 --directory dist
 Danach http://localhost:8080 öffnen. Tastatur (WASD/Pfeiltasten, E für Gespräche/Truhen/Rätsel, M für Karte) oder Touch-Steuerung. Offene Gebietsgrenzen und Türen werden ohne Bestätigung durchlaufen. Mondmünzen gibt es für Aufgaben und in 24 Truhen und durch Verkauf von Handelsfunden. Joris Handelshaus verkauft Hafenpass, Kristalllaterne und schnellere Wanderstiefel. Gesperrte Pfade zeigen die benötigte Ausrüstung oder Aufgabe an. Der Spielstand liegt lokal im Browser (LocalStorage); er bleibt daher an den Ursprung gebunden.
 
 ## Vorspann
-Beim Laden läuft ein Vorspann im Stil eines 16-Bit-Moduls (`dist/intro.js`): „Tippen zum Starten“, „KAAI präsentiert“, drei Zeilen Geschichte, Titelbild mit Musik. Die Musik entsteht im Browser (Web Audio), es gibt keine Tondateien. Tippen oder eine Taste springt weiter, „Überspringen“ oder Esc führt sofort ins Startmenü, „♪ Ton an/aus“ (Taste M) wird im Browser gemerkt. Im Spiel selbst läuft keine Musik. Am iPhone bleibt der Ton stumm, solange der Stummschalter an ist.
+Beim Laden läuft ein Vorspann im Stil eines 16-Bit-Moduls (`dist/intro.js`): „Tippen zum Starten“, „KAAI präsentiert“, drei Zeilen Geschichte, Titelbild mit Musik. Die Musik entsteht im Browser (Web Audio), es gibt keine Tondateien. Tippen oder eine Taste springt weiter, „Überspringen“ oder Esc führt sofort ins Startmenü, „♪ Ton an/aus“ (Taste M) wird im Browser gemerkt. Im Spiel läuft leise Hintergrundmusik (`dist/music.js`): je Region eine ruhige Melodie aus zwei Stimmen, abschaltbar im Pausenmenü („♪ Musik an/aus“); der Schalter gilt gemeinsam mit dem Vorspann. Am iPhone bleibt der Ton stumm, solange der Stummschalter an ist.
 
 ## Tests
 ```bash
 node --check dist/game.js
 node --check dist/intro.js
+node --check dist/music.js
 node tests/game.test.cjs
 ```
 Der Logiktest prüft erreichbare Wege/Orte, Dialoge, Rätsel, sechs Siegel, das Sternenherz, Nebenaufgaben, direkte Karten- und Türübergänge, Sperren, Käufe, alle 24 Schatztruhen, das Spielende, V1/V2/V3/V4-Speichermigration, Touch- und Querformatsteuerung sowie die Musikdaten, Pixelschrift und Zeilenumbrüche des Vorspanns. Bereits beendete Spielstände behalten menschliche Gestalt und Siegel, starten in Mondhain mit 4 Mondmünzen pro bereits abgeschlossenem Siegel und können das neue Kapitel spielen. Zusätzlich werden alle sechs versteckten Zugänge, ihre Werkzeug-Sperren, die Gegengewichte, das Notizbuch und neue Rätsel geprüft. Der zweite End-to-End-Logiktest spielt Kapitel II durch: Sperren, Erinnerungen, Handwerk, Angriffe, Heilung, Respawn ohne Verlust, Wächter, Endrätsel und Gestaltwechsel. Browser- und Docker-Integrationstests ersetzen diese Prüfungen nicht.
