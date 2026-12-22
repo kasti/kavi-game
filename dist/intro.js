@@ -98,7 +98,7 @@ function play(e,at,dest){const t=Math.max(ac.currentTime+.005,at+e.t);
   case'hat':burst(t,e.d,e.g,dest,7000);break;
   case'crash':burst(t,e.d,e.g,dest,3800);break;}}
 function schedule(events,at){if(!useAudio)return;try{for(const e of events)play(e,at,group);}catch{}}
-function setMuted(m){muted=m;try{localStorage.setItem(SOUND_KEY,m?'off':'on');}catch{}if(master&&ac)master.gain.setTargetAtTime(m?0:.6,ac.currentTime,.03);if(soundBtn){soundBtn.textContent=m?'♪ Ton aus':'♪ Ton an';soundBtn.setAttribute('aria-pressed',String(!m));}}
+function setMuted(m){muted=m;try{localStorage.setItem(SOUND_KEY,m?'off':'on');}catch{}if(G.KaviMusic&&G.KaviMusic.isMuted()!==m)G.KaviMusic.setMuted(m);if(master&&ac)master.gain.setTargetAtTime(m?0:.6,ac.currentTime,.03);if(soundBtn){soundBtn.textContent=m?'♪ Ton aus':'♪ Ton an';soundBtn.setAttribute('aria-pressed',String(!m));}}
 
 // ----- Ablauf -----
 function begin(){audioStart();const t=clock()+.08;phase='logo';phaseAt=t;if(useAudio){group=newGroup();schedule(logoSong(),t);schedule(storySong(),t+LOGO_LEN);schedule(titleSong(true),t+LOGO_LEN+STORY_LEN);loopAt=t+LOGO_LEN+STORY_LEN+TITLE_LEN;loops=1;}}
