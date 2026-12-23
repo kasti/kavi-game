@@ -23,6 +23,9 @@ Danach http://localhost:8080 öffnen. Tastatur (WASD/Pfeiltasten, E für Gesprä
 ## Vorspann
 Beim Laden läuft ein Vorspann im Stil eines 16-Bit-Moduls (`dist/intro.js`): „Tippen zum Starten“, „KAAI präsentiert“, drei Zeilen Geschichte, Titelbild mit Musik. Die Musik entsteht im Browser (Web Audio), es gibt keine Tondateien. Tippen oder eine Taste springt weiter, „Überspringen“ oder Esc führt sofort ins Startmenü, „♪ Ton an/aus“ (Taste M) wird im Browser gemerkt. Im Spiel läuft leise Hintergrundmusik (`dist/music.js`): je Region eine ruhige Melodie aus zwei Stimmen, abschaltbar im Pausenmenü („♪ Musik an/aus“); der Schalter gilt gemeinsam mit dem Vorspann. Am iPhone bleibt der Ton stumm, solange der Stummschalter an ist.
 
+## Als App ablegen
+Über „Zum Home-Bildschirm“ (iPhone: Teilen-Menü in Safari, Android: Browsermenü) landet das Spiel mit eigenem Symbol auf dem Gerät und startet ohne Browserleisten (`dist/manifest.json`, Symbole unter `dist/assets/icon-*.png`). Es braucht weiterhin eine Internetverbindung. Am iPhone hat die abgelegte App einen eigenen Speicher: Ein in Safari begonnener Spielstand wird nicht übernommen.
+
 ## Tests
 ```bash
 node --check dist/game.js

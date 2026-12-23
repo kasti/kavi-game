@@ -151,3 +151,13 @@ console.log('PASS game music: one quiet tune per region theme, bar lengths, rest
 assert.ok(fs.readFileSync('dist/style.css','utf8').includes('@media (max-width:700px) and (orientation:portrait){#game[data-mode="dialogue"] .controls{visibility:hidden}}'),'Steuertasten im Hochformat während eines Dialogs ausgeblendet');
 h.closeAll();assert.equal(sandbox.document.getElementById('game').dataset.mode,'play','Modus steht am Spielfeld, daran hängt die Regel');
 console.log('PASS portrait dialogue hides the covered controls');
+
+// Web-App: Symbol und Angaben für „Zum Home-Bildschirm“.
+{const man=JSON.parse(fs.readFileSync('dist/manifest.json','utf8')),page=fs.readFileSync('dist/index.html','utf8');
+assert.equal(man.display,'standalone');assert.equal(man.short_name,'Kavi');
+const png=f=>{const b=fs.readFileSync('dist/'+f);assert.equal(b.toString('latin1',1,4),'PNG',f+' ist ein PNG');assert.equal(b[25],2,f+' hat keinen Alphakanal (iOS füllt Transparenz schwarz)');return b.readUInt32BE(16)+'x'+b.readUInt32BE(20);};
+for(const i of man.icons)assert.equal(png(i.src),i.sizes,'Symbolgröße stimmt: '+i.src);
+assert.ok(man.icons.some(i=>i.purpose==='maskable')&&man.icons.some(i=>i.sizes==='192x192'));
+assert.equal(png('assets/icon-180.png'),'180x180');
+assert.ok(page.includes('rel="manifest" href="manifest.json"')&&page.includes('rel="apple-touch-icon" href="assets/icon-180.png"')&&page.includes('apple-mobile-web-app-capable'));
+console.log('PASS web app: manifest, opaque icons in declared sizes, page links');}
