@@ -55,7 +55,10 @@ const GLYPH={};for(const k in FONT)GLYPH[k]=FONT[k].split('/');
 const textWidth=(s,sc=1,gap=1)=>s.length*(5+gap)*sc-gap*sc;
 function wrap(s,max){const out=[];let line='';for(const w of s.split(' ')){if(line&&(line+' '+w).length>max){out.push(line);line=w;}else line=line?line+' '+w:w;}if(line)out.push(line);return out;}
 
-G.KaviIntro={hz,seq,logoSong,storySong,titleSong,wrap,textWidth,GLYPH,STORY_LINES,STORY_BARS,TITLE_BARS,LOGO_LEN,STORY_LEN,TITLE_LEN,STORY_BEAT,TITLE_BEAT};
+// Vorderer Hügel: Höhe über der Grundlinie je Spalte. Der Fuchs (13×7 Pixel) steht mit den Pfoten darauf.
+const hillHeight=x=>Math.round(5*Math.sin(x*.05+2)+3),FOX_W=13,FOX_H=7;
+const foxY=(x,gy)=>{let top=Infinity;for(let q=2;q<FOX_W-2;q++)top=Math.min(top,gy-hillHeight(x+q));return top-FOX_H;};
+G.KaviIntro={hillHeight,foxY,hz,seq,logoSong,storySong,titleSong,wrap,textWidth,GLYPH,STORY_LINES,STORY_BARS,TITLE_BARS,LOGO_LEN,STORY_LEN,TITLE_LEN,STORY_BEAT,TITLE_BEAT};
 
 // ---------- Ab hier Browser ----------
 const doc=G.document,root=doc?.getElementById?.('intro'),cv=doc?.getElementById?.('intro-canvas');
@@ -127,7 +130,7 @@ function sky(t,moonUp){const gy=ground(),bands=['#060915','#080d1f','#0b1329','#
 function land(t){const gy=ground();
  c.fillStyle='#12233a';for(let x=0;x<W;x++){const h=14+Math.round(9*Math.sin(x*.035+1)+6*Math.sin(x*.09));c.fillRect(x,gy-h,1,h+2);}
  c.fillStyle='#0c1a26';for(let x=0;x<W;x+=9){const h=10+((x*37)%11);c.fillRect(x+3,gy-h,3,h);c.fillRect(x+2,gy-h+3,5,h-3);c.fillRect(x+1,gy-h+7,7,h-7);}
- c.fillStyle='#0b1820';for(let x=0;x<W;x++){const h=Math.round(5*Math.sin(x*.05+2)+3);c.fillRect(x,gy-h,1,H-gy+h);}
+ c.fillStyle='#0b1820';for(let x=0;x<W;x++){const h=hillHeight(x);c.fillRect(x,gy-h,1,H-gy+h);}
  const base=Math.round(W*.5)-46,houses=[[0,13,12],[17,17,16],[38,12,11],[54,15,14],[74,11,10]];
  for(const[i,[hx,hw,hh]]of houses.entries()){const x=base+hx,y=gy-hh+2;c.fillStyle='#16242c';c.fillRect(x,y,hw,hh);c.fillStyle='#22343a';for(let k=0;k<Math.ceil(hw/2)+1;k++)c.fillRect(x-1+k,y-k-1,hw+2-2*k,1);
   const lit=Math.sin(t*1.7+i*2.1)>-.75;c.fillStyle=lit?'#ffd98a':'#7c6a3e';c.fillRect(x+3,y+4,2,3);if(hw>12)c.fillRect(x+hw-5,y+4,2,3);}
@@ -143,7 +146,7 @@ function drawLogo(t){c.fillStyle='#05070f';c.fillRect(0,0,W,H);const sc=W>=260?5
   for(let i=0;i<6;i++){const a=(t-LOGO_CHIME)*1.4+i*1.05,rr=w*.62+6*Math.sin(t*3+i);if(Math.sin(t*5+i*2)>0){c.fillStyle='#ffffff';c.fillRect(Math.round(W/2+Math.cos(a)*rr),Math.round(y0+3.5*sc+Math.sin(a)*rr*.42),1,1);}}}
  c.globalAlpha=1;}
 function drawStory(t){sky(t,ease(t/STORY_LEN)*(H<240?.42:.6));land(t);const gy=ground();
- if(t>4){const p=(t-4)/7;fox(-14+p*(W+28),gy-10-Math.abs(Math.sin(t*9))*2,Math.floor(t*9)%2,'#8fe0b6');}
+ if(t>4){const p=(t-4)/7,fx=Math.round(-14+p*(W+28));fox(fx,foxY(fx,gy)-(Math.floor(t*9)%2),Math.floor(t*9)%2,'#8fe0b6');}
  const max=Math.max(12,Math.floor((W-14)/6));let y=Math.round(Math.max(27,H*.1));const fadeOut=t>STORY_LEN-.9?Math.max(0,(STORY_LEN-t)/.9):1;
  STORY_LINES.forEach((line,i)=>{const a=ease((t-i*3-.3)/.9)*fadeOut,rows=wrap(line,max);if(a>0){c.globalAlpha=a;rows.forEach((r,k)=>center(r,y+k*10,1,i===2?'#ffda8b':'#f4f6e8','#060915'));c.globalAlpha=1;}y+=rows.length*10+6;});
  if(t<.7){c.globalAlpha=1-t/.7;c.fillStyle='#05070f';c.fillRect(0,0,W,H);c.globalAlpha=1;}
