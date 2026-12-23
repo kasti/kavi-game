@@ -45,3 +45,5 @@ html,body{height:100%;overflow:hidden}
 .intro{position:fixed;inset:0;z-index:60;background:#05070f;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;opacity:1;transition:opacity .5s}.intro[hidden]{display:none}.intro.leaving{opacity:0;pointer-events:none}.intro canvas{display:block;width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0}.intro-ui{position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:6px}.intro-ui button{background:#0d191bcc;border:1px solid #385351;color:#c9d8d0;border-radius:9px;padding:6px 10px;min-height:34px;font-size:13px;font-weight:700}
 @media (prefers-reduced-motion:reduce){.intro{transition:none}}
 .intro canvas{image-rendering:auto}
+/* Hochformat: Der Dialog liegt über den Steuertasten. Sie sind währenddessen ohnehin gesperrt und werden ausgeblendet, damit nichts halb verdeckt herausragt. */
+@media (max-width:700px) and (orientation:portrait){#game[data-mode="dialogue"] .controls{visibility:hidden}}

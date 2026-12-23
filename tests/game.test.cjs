@@ -134,7 +134,7 @@ for(const ch of 'KAAI PRÄSENTIERT KAVI DER FLUCH VON MONDHAIN TIPPEN ZUM STARTE
 assert.notDeepEqual(I.GLYPH.D,I.GLYPH.O,'D und O bleiben unterscheidbar');
 const html=fs.readFileSync('dist/index.html','utf8');assert.ok(/id="intro"[^>]*hidden/.test(html)&&html.indexOf('game.js')<html.indexOf('intro.js'),'Vorspann ist ohne Skript unsichtbar und lädt nach dem Spiel');
 assert.ok(fs.readFileSync('dist/game.js','utf8').includes('window.KaviGfx={scale2x}'),'Spiel stellt die Glättung für den Vorspann bereit');
-for(let x=-14;x<420;x+=3){const feet=I.foxY(x,136)+7;let top=Infinity;for(let q=2;q<11;q++)top=Math.min(top,136-I.hillHeight(x+q));assert.equal(feet,top,'Fuchs steht bei x='+x+' auf dem Hügel, weder darüber noch darin');}
+assert.equal(I.foxY(136)+7,136+I.FOX_FEET,'Fuchs läuft auf einer ebenen Linie');assert.ok(I.FOX_FEET>I.FRONT&&I.FOX_FEET>I.HOUSE_BASE,'und zwar im Vordergrund vor den Häusern, nicht auf dem Hügel dahinter');for(let x=0;x<420;x+=7)assert.ok(136-I.hillHeight(x)<136+I.FRONT,'Hügel bleibt hinter dem Vordergrund');
 console.log('PASS intro: song data, bar lengths, pixel font coverage, line wrap, hidden fallback');}
 
 // Spielmusik: je Stimmung einer Region acht Takte zu vier Schlägen, leise, ohne Browser prüfbar.
@@ -146,3 +146,8 @@ for(const th of new Set(themes)){const t=M.TUNES[th];assert.ok(t,'Melodie für S
 M.setMuted(true);assert.equal(M.isMuted(),true);M.set('meadow');M.set('gibt-es-nicht');M.setMuted(false);assert.equal(M.isMuted(),false);
 assert.ok(/music\.js/.test(fs.readFileSync('dist/index.html','utf8')));
 console.log('PASS game music: one quiet tune per region theme, bar lengths, rests, mute switch');}
+
+// Hochformat: Steuertasten ragen nicht halb unter einem Dialog hervor.
+assert.ok(fs.readFileSync('dist/style.css','utf8').includes('@media (max-width:700px) and (orientation:portrait){#game[data-mode="dialogue"] .controls{visibility:hidden}}'),'Steuertasten im Hochformat während eines Dialogs ausgeblendet');
+h.closeAll();assert.equal(sandbox.document.getElementById('game').dataset.mode,'play','Modus steht am Spielfeld, daran hängt die Regel');
+console.log('PASS portrait dialogue hides the covered controls');
